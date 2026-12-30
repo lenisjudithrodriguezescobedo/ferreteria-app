@@ -23,8 +23,19 @@ st.markdown(
         background-color: #eef2f6;
         color: #0f172a;
     }
-    header[data-testid="stHeader"] {
-        background: transparent;
+    /* Ocultar completamente barra de GitHub, Fork, menú y footer */
+    header[data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    #MainMenu,
+    footer {
+        display: none !important;
+        visibility: hidden !important;
+    }
+    /* Reducir espacio superior para que el banner quede bien ubicado */
+    .block-container {
+        padding-top: 1.5rem !important;
+        padding-bottom: 2rem !important;
     }
     /* Banner superior exacto (azul marino + borde inferior celeste) */
     .banner {

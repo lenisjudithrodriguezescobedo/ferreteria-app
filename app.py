@@ -405,7 +405,7 @@ if not df.empty:
             st.dataframe(bajo_stock[["codigo", "nombre", "stock_actual", "stock_minimo", "ubicacion"]], use_container_width=True)
 
 # Pestañas de la App
-tab1, tab2, tab3 = st.tabs(["Buscar Producto", "Punto de Venta / Boleta", "Gestionar Inventario (CRUD)"])
+tab1, tab2, tab3 = st.tabs(["Buscar Producto", "Boleta", "Gestionar Inventario"])
 
 # ---------------------------------------------------------
 # PESTAÑA 1: BUSCADOR RÁPIDO CON TARJETAS MODERNAS
@@ -422,7 +422,7 @@ with tab1:
             filtro = df
 
         if filtro.empty:
-            st.info("No se encontraron productos que coincidan con tu búsqueda.")
+            st.info("No se encontraron productos.")
 
         for _, row in filtro.iterrows():
             stock_val = float(row["stock_actual"])
@@ -572,7 +572,7 @@ with tab2:
 # PESTAÑA 3: CRUD (CREAR, ACTUALIZAR COSTOS/PRECIOS, ELIMINAR)
 # ---------------------------------------------------------
 with tab3:
-    accion = st.radio("¿Qué deseas hacer?", ["Nuevo Producto", "Editar / Actualizar Costo", "Eliminar Producto"], horizontal=True)
+    accion = st.radio("¿Qué deseas hacer?", ["Nuevo Producto", "Editar Costo", "Eliminar Producto"], horizontal=True)
 
     if accion == "Nuevo Producto":
         with st.form("form_nuevo"):
@@ -581,7 +581,7 @@ with tab3:
                 n_cod = st.text_input("Código (ej. FER002)")
                 n_nom = st.text_input("Nombre")
                 n_cat = st.text_input("Categoría (ej. Pinturas, Tornillería)")
-                n_tam = st.text_input("Tamaño / Medida")
+                n_tam = st.text_input("Medida")
                 n_uni = st.selectbox("Unidad", ["Unidad", "Kilo", "Metro", "Litro", "Caja", "Paquete"])
             with c2:
                 n_ubi = st.text_input("Ubicación (ej. Pasillo A - Estante 2)")

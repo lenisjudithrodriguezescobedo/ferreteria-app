@@ -1,7 +1,9 @@
 import base64
 from datetime import datetime
+from io import BytesIO
 import gspread
 import pandas as pd
+from PIL import Image, ImageOps
 import requests
 import streamlit as st
 
@@ -19,9 +21,12 @@ st.markdown(
     """
 <style>
     /* Forzar modo claro y fondo limpio */
+    :root {
+        color-scheme: light !important;
+    }
     .stApp {
-        background-color: #eef2f6;
-        color: #0f172a;
+        background-color: #eef2f6 !important;
+        color: #0f172a !important;
     }
     /* Ocultar completamente barra de GitHub, Fork, menú y footer */
     header[data-testid="stHeader"],
@@ -66,7 +71,7 @@ st.markdown(
         font-weight: 800;
         margin: 0;
         letter-spacing: -0.3px;
-        color: #ffffff;
+        color: #ffffff !important;
     }
     /* Tarjeta de producto */
     .prod-card {
@@ -187,14 +192,29 @@ def conectar_sheets():
 
 
 def subir_foto_imgbb(archivo_imagen):
-  """Sube una imagen a ImgBB usando el secreto 'imgbb_api_key' y devuelve su URL directa."""
+  """Comprime la foto del celular con Pillow y la sube a ImgBB devolviendo su URL."""
   try:
     api_key = st.secrets["imgbb_api_key"]
-    imagen_base64 = base64.b64encode(archivo_imagen.getvalue()).decode("utf-8")
+
+    # 1. Abrir imagen y corregir rotación de cámara móvil (EXIF)
+    archivo_imagen.seek(0)
+    img = Image.open(archivo_imagen)
+    img = ImageOps.exif_transpose(img)
+    img = img.convert("RGB")
+
+    # 2. Redimensionar a máximo 800x800 px manteniendo proporción
+    img.thumbnail((800, 800))
+
+    # 3. Comprimir en memoria a JPEG ligero (calidad 80%)
+    buffer = BytesIO()
+    img.save(buffer, format="JPEG", quality=80, optimize=True)
+    imagen_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+
+    # 4. Enviar a ImgBB con timeout amplio
     respuesta = requests.post(
         "https://api.imgbb.com/1/upload",
         data={"key": api_key, "image": imagen_base64},
-        timeout=20,
+        timeout=30,
     )
     datos = respuesta.json()
     if respuesta.status_code == 200 and datos.get("success"):
@@ -206,7 +226,7 @@ def subir_foto_imgbb(archivo_imagen):
     st.error("Falta configurar 'imgbb_api_key' en Streamlit Secrets.")
     return ""
   except Exception as e:
-    st.error(f"Error al subir la imagen: {e}")
+    st.error(f"Error al procesar o subir la imagen: {e}")
     return ""
 
 
@@ -473,7 +493,7 @@ with tab3:
         else:
           foto_final = ""
           if n_archivo is not None:
-            with st.spinner("Subiendo foto a ImgBB..."):
+            with st.spinner("Comprimiendo y subiendo foto..."):
               foto_final = subir_foto_imgbb(n_archivo)
 
           ws_productos.append_row([
@@ -528,7 +548,7 @@ with tab3:
       if st.form_submit_button("Actualizar Producto", type="primary"):
         e_foto_final = e_foto_actual
         if e_archivo is not None:
-          with st.spinner("Subiendo nueva foto a ImgBB..."):
+          with st.spinner("Comprimiendo y subiendo nueva foto..."):
             url_nueva = subir_foto_imgbb(e_archivo)
             if url_nueva:
               e_foto_final = url_nueva

@@ -10,7 +10,7 @@ import streamlit as st
 # 1. CONFIGURACIÓN DE PÁGINA Y ESTILOS CSS
 # ==========================================
 st.set_page_config(
-    page_title="Sistema de Ferretería",
+    page_title="FerroVilla",
     page_icon="🔧",
     layout="centered",
     initial_sidebar_state="collapsed",
@@ -180,6 +180,64 @@ st.markdown(
         border: 1px dashed #cbd5e1;
         margin-bottom: 12px;
     }
+    /* Diseño de boleta generada */
+    .boleta-box {
+        background: #ffffff;
+        border: 2px solid #0f294a;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 14px 0;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+        color: #0f172a;
+    }
+    .boleta-header {
+        text-align: center;
+        border-bottom: 2px dashed #cbd5e1;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+    }
+    .boleta-brand {
+        font-size: 22px;
+        font-weight: 900;
+        color: #0f294a;
+        margin: 0;
+        letter-spacing: 0.5px;
+    }
+    .boleta-sub {
+        font-size: 12px;
+        color: #475569;
+        margin: 2px 0 0 0;
+    }
+    .boleta-meta {
+        font-size: 13px;
+        line-height: 1.6;
+        margin-bottom: 12px;
+    }
+    .boleta-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-bottom: 12px;
+    }
+    .boleta-table th {
+        background: #0f294a;
+        color: #ffffff;
+        padding: 6px 8px;
+        text-align: left;
+    }
+    .boleta-table td {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 6px 8px;
+        color: #0f172a;
+    }
+    .boleta-total {
+        text-align: right;
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f294a;
+        border-top: 2px dashed #cbd5e1;
+        padding-top: 10px;
+    }
     div.stButton > button {
         border-radius: 10px;
         font-weight: 600;
@@ -194,6 +252,7 @@ st.markdown(
 # 2. CONSTANTES, CONEXIÓN Y UTILIDADES
 # ==========================================
 PROVEEDORES = ["Ardiles Import", "Via Solutec"]
+NOMBRE_FERRETERIA = "FerroVilla"
 
 
 @st.cache_resource
@@ -212,14 +271,12 @@ def parse_num(valor):
 
 
 def es_unidad_decimal(unidad_txt):
-  """Devuelve True solo para unidades que se venden fraccionadas (kilo, metro, litro)."""
   u = str(unidad_txt).strip().lower()
   palabras_decimal = ["kilo", "kg", "metro", "mt", "litro", "lt", "gramo", "gr"]
   return any(p in u for p in palabras_decimal)
 
 
 def limpiar_stock(valor, unidad_txt):
-  """Devuelve entero para unidades (focos, cajas, etc.) y decimal limpio para peso/medida."""
   num = parse_num(valor)
   if es_unidad_decimal(unidad_txt):
     return round(num, 2)
@@ -227,7 +284,6 @@ def limpiar_stock(valor, unidad_txt):
 
 
 def fmt_stock(valor, unidad_txt):
-  """Formatea el stock sin decimales si es unidad entera."""
   val = limpiar_stock(valor, unidad_txt)
   if es_unidad_decimal(unidad_txt):
     return f"{val:g}"
@@ -235,7 +291,6 @@ def fmt_stock(valor, unidad_txt):
 
 
 def imagen_a_texto_sheets(archivo_imagen):
-  """Comprime la imagen para que entre dentro de una celda de Google Sheets (<50,000 chars)."""
   try:
     archivo_imagen.seek(0)
     img = Image.open(archivo_imagen)
@@ -350,17 +405,17 @@ except Exception as e:
 
 
 # ==========================================
-# 3. BANNER SUPERIOR Y ESTADO DE BOLETA
+# 3. BANNER SUPERIOR Y ESTADOS
 # ==========================================
 st.markdown(
-    """
+    f"""
 <div class="banner">
     <div class="banner-icon">
         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
     </div>
-    <p class="banner-title">Sistema de Ferretería</p>
+    <p class="banner-title">Ferretería {NOMBRE_FERRETERIA}</p>
 </div>
 """,
     unsafe_allow_html=True,
@@ -368,6 +423,8 @@ st.markdown(
 
 if "boleta" not in st.session_state:
   st.session_state.boleta = []
+if "ultima_boleta" not in st.session_state:
+  st.session_state.ultima_boleta = None
 
 
 # ==========================================
@@ -500,6 +557,7 @@ with tab1:
               use_container_width=True,
           ):
             cant_limpia = round(float(cant), 2) if permite_dec else int(cant)
+            st.session_state.ultima_boleta = None
             st.session_state.boleta.append({
                 "codigo": codigo,
                 "nombre": nombre,
@@ -554,7 +612,7 @@ with tab2:
         with st.expander(
             f"🚚 {prov} ({len(items_prov)} productos)", expanded=True
         ):
-          texto_wa = f"Pedido para *{prov}*:\n"
+          texto_wa = f"Pedido para *{prov}* ({NOMBRE_FERRETERIA}):\n"
           for _, r in items_prov.iterrows():
             nom = str(r.get("nombre", ""))
             cod = str(r.get("codigo", ""))
@@ -572,11 +630,86 @@ with tab2:
     st.info("No hay productos registrados todavía.")
 
 
-# ---------- PESTAÑA 3: BOLETA ----------
+# ---------- PESTAÑA 3: BOLETA Y DATOS DEL CLIENTE ----------
 with tab3:
-  st.subheader("Detalle de Boleta")
-  if not st.session_state.boleta:
+  st.subheader("Boleta de Venta")
+
+  # Mostrar la boleta recién generada si ya se confirmó una venta
+  if st.session_state.ultima_boleta is not None and not st.session_state.boleta:
+    b = st.session_state.ultima_boleta
+    filas_html = ""
+    for it in b["items"]:
+      u_it = it.get("unidad", "Unidad")
+      filas_html += (
+          f"<tr>"
+          f"<td>{fmt_stock(it['cantidad'], u_it)}</td>"
+          f"<td>{it['nombre']}</td>"
+          f"<td>S/ {it['precio_unit']:.2f}</td>"
+          f"<td><b>S/ {it['subtotal']:.2f}</b></td>"
+          f"</tr>"
+      )
+
+    st.success("¡Venta registrada y boleta generada con éxito!")
+    st.markdown(
+        f"""
+        <div class="boleta-box">
+            <div class="boleta-header">
+                <p class="boleta-brand">FERRETERÍA {NOMBRE_FERRETERIA.upper()}</p>
+                <p class="boleta-sub">BOLETA DE VENTA N° {b['nro_boleta']}</p>
+            </div>
+            <div class="boleta-meta">
+                <strong>Fecha:</strong> {b['fecha']}<br>
+                <strong>Cliente:</strong> {b['cliente_nombre']}<br>
+                <strong>DNI:</strong> {b['cliente_dni']}
+            </div>
+            <table class="boleta-table">
+                <thead>
+                    <tr>
+                        <th>Cant.</th>
+                        <th>Producto</th>
+                        <th>P. Unit.</th>
+                        <th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {filas_html}
+                </tbody>
+            </table>
+            <div class="boleta-total">
+                TOTAL: S/ {b['total']:.2f}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Texto listo para enviar por WhatsApp o imprimir
+    texto_boleta = (
+        f"*FERRETERÍA {NOMBRE_FERRETERIA.upper()}*\n"
+        f"Boleta N° {b['nro_boleta']}\n"
+        f"Fecha: {b['fecha']}\n"
+        f"Cliente: {b['cliente_nombre']}\n"
+        f"DNI: {b['cliente_dni']}\n"
+        f"--------------------------\n"
+    )
+    for it in b["items"]:
+      u_it = it.get("unidad", "Unidad")
+      texto_boleta += (
+          f"{fmt_stock(it['cantidad'], u_it)} x {it['nombre']} "
+          f"(S/ {it['precio_unit']:.2f}) = S/ {it['subtotal']:.2f}\n"
+      )
+    texto_boleta += f"--------------------------\n*TOTAL: S/ {b['total']:.2f}*"
+
+    st.caption("Copia esta boleta para enviarla por WhatsApp:")
+    st.code(texto_boleta, language="text")
+
+    if st.button("🆕 Nueva venta", use_container_width=True):
+      st.session_state.ultima_boleta = None
+      st.rerun()
+
+  elif not st.session_state.boleta:
     st.info("La boleta está vacía. Agrega productos desde **Buscar**.")
+
   else:
     total = 0.0
     for i, item in enumerate(st.session_state.boleta):
@@ -599,43 +732,75 @@ with tab3:
     st.divider()
     st.markdown(f"### Total a pagar: **S/ {total:.2f}**")
 
+    st.markdown("#### Datos del Cliente")
+    col_cli1, col_cli2 = st.columns([2, 1.2])
+    with col_cli1:
+      cliente_nombre = st.text_input(
+          "Nombre del cliente:", placeholder="Ej: Juan Pérez", key="cli_nom"
+      ).strip()
+    with col_cli2:
+      cliente_dni = st.text_input(
+          "DNI del cliente:", placeholder="Ej: 12345678", max_chars=8, key="cli_dni"
+      ).strip()
+
     col_v1, col_v2 = st.columns(2)
     with col_v1:
       if st.button("Limpiar boleta", use_container_width=True):
         st.session_state.boleta = []
         st.rerun()
     with col_v2:
-      if st.button("Confirmar venta", type="primary", use_container_width=True):
-        try:
-          todos_cod = ws_productos.col_values(1)
-          fecha_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-          for item in st.session_state.boleta:
-            uni_item = item.get("unidad", "Unidad")
-            if item["codigo"] in todos_cod:
-              idx = todos_cod.index(item["codigo"]) + 1
-              stock_act = limpiar_stock(
-                  ws_productos.cell(idx, 8).value, uni_item
-              )
-              nuevo_stock = max(0, stock_act - item["cantidad"])
-              nuevo_stock_limpio = limpiar_stock(nuevo_stock, uni_item)
-              ws_productos.update_cell(idx, 8, nuevo_stock_limpio)
-            if ws_ventas is not None:
-              ws_ventas.append_row(
-                  [
-                      fecha_str,
-                      item["codigo"],
-                      item["nombre"],
-                      limpiar_stock(item["cantidad"], uni_item),
-                      f"{item['precio_unit']:.2f}",
-                      f"{item['subtotal']:.2f}",
-                  ],
-                  value_input_option="RAW",
-              )
-          st.session_state.boleta = []
-          st.success("¡Venta registrada y stock actualizado!")
-          st.rerun()
-        except Exception as e:
-          st.error(f"Error al registrar la venta: {e}")
+      if st.button(
+          "Confirmar venta y generar boleta",
+          type="primary",
+          use_container_width=True,
+      ):
+        if not cliente_nombre or not cliente_dni:
+          st.warning("Por favor, ingresa el nombre y el DNI del cliente.")
+        else:
+          try:
+            todos_cod = ws_productos.col_values(1)
+            ahora = datetime.now()
+            fecha_str = ahora.strftime("%Y-%m-%d %H:%M:%S")
+            nro_boleta = ahora.strftime("%Y%m%d-%H%M%S")
+            items_vendidos = list(st.session_state.boleta)
+
+            for item in items_vendidos:
+              uni_item = item.get("unidad", "Unidad")
+              if item["codigo"] in todos_cod:
+                idx = todos_cod.index(item["codigo"]) + 1
+                stock_act = limpiar_stock(
+                    ws_productos.cell(idx, 8).value, uni_item
+                )
+                nuevo_stock = max(0, stock_act - item["cantidad"])
+                nuevo_stock_limpio = limpiar_stock(nuevo_stock, uni_item)
+                ws_productos.update_cell(idx, 8, nuevo_stock_limpio)
+              if ws_ventas is not None:
+                ws_ventas.append_row(
+                    [
+                        fecha_str,
+                        item["codigo"],
+                        item["nombre"],
+                        limpiar_stock(item["cantidad"], uni_item),
+                        f"{item['precio_unit']:.2f}",
+                        f"{item['subtotal']:.2f}",
+                        cliente_nombre,
+                        cliente_dni,
+                    ],
+                    value_input_option="RAW",
+                )
+
+            st.session_state.ultima_boleta = {
+                "nro_boleta": nro_boleta,
+                "fecha": ahora.strftime("%d/%m/%Y %H:%M"),
+                "cliente_nombre": cliente_nombre,
+                "cliente_dni": cliente_dni,
+                "items": items_vendidos,
+                "total": round(total, 2),
+            }
+            st.session_state.boleta = []
+            st.rerun()
+          except Exception as e:
+            st.error(f"Error al registrar la venta: {e}")
 
 
 # ---------- PESTAÑA 4: GESTIONAR INVENTARIO (CRUD) ----------

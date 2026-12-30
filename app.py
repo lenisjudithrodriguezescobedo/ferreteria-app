@@ -10,6 +10,87 @@ from fpdf import FPDF
 # ---------------------------------------------------------
 st.set_page_config(page_title="Ferretería App", page_icon="🛠️", layout="wide")
 
+# ---------------------------------------------------------
+# ESTILOS PERSONALIZADOS (TEMA FERRETERÍA MODERNO)
+# ---------------------------------------------------------
+st.markdown("""
+<style>
+    /* Fondo general limpio */
+    .stApp {
+        background-color: #F4F6F9;
+    }
+
+    /* Encabezado principal estilo banner */
+    .banner-ferreteria {
+        background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+        padding: 1.5rem 2rem;
+        border-radius: 14px;
+        border-left: 8px solid #F59E0B;
+        color: white;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .banner-ferreteria h1 {
+        color: #FFFFFF !important;
+        margin: 0;
+        font-size: 2rem;
+        font-weight: 800;
+    }
+    .banner-ferreteria p {
+        color: #CBD5E1;
+        margin: 0.3rem 0 0 0;
+        font-size: 0.95rem;
+    }
+
+    /* Estilo de las tarjetas de producto */
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #FFFFFF;
+        border-radius: 12px !important;
+        border: 1px solid #E2E8F0 !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        padding: 0.8rem;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"]:hover {
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Pestañas (Tabs) con color naranja ferretería */
+    button[data-baseweb="tab"] {
+        font-weight: 600 !important;
+        color: #475569 !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #D97706 !important;
+        border-bottom-color: #F59E0B !important;
+    }
+
+    /* Botones principales */
+    .stButton > button[kind="primary"] {
+        background-color: #F59E0B !important;
+        color: #0F172A !important;
+        border: none !important;
+        font-weight: 700 !important;
+        border-radius: 8px !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background-color: #D97706 !important;
+        color: #FFFFFF !important;
+    }
+
+    /* Buscador más llamativo */
+    input[type="text"] {
+        border-radius: 10px !important;
+        border: 2px solid #CBD5E1 !important;
+        padding: 0.6rem !important;
+    }
+    input[type="text"]:focus {
+        border-color: #F59E0B !important;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2) !important;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 # Conexión a Google Sheets usando los secretos de Streamlit Cloud
 @st.cache_resource
 def conectar_sheets():
@@ -81,7 +162,12 @@ def generar_boleta_pdf(cliente, dni, carrito, total, metodo_pago):
 # ---------------------------------------------------------
 # INTERFAZ PRINCIPAL
 # ---------------------------------------------------------
-st.title("🛠️ Sistema de Ferretería")
+st.markdown("""
+<div class="banner-ferreteria">
+    <h1>🛠️ Sistema de Ferretería</h1>
+    <p>Control de inventario, búsqueda rápida y punto de venta</p>
+</div>
+""", unsafe_allow_html=True)
 
 df = cargar_productos()
 

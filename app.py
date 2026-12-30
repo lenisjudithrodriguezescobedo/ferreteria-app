@@ -4,7 +4,6 @@ from io import BytesIO
 import gspread
 import pandas as pd
 from PIL import Image, ImageOps
-import requests
 import streamlit as st
 
 # ==========================================
@@ -185,37 +184,48 @@ def parse_num(valor):
     return 0.0
 
 
-def subir_foto_imgbb(archivo_imagen):
-  """Comprime la foto del celular con Pillow y la sube a ImgBB devolviendo su URL."""
+def imagen_a_texto_sheets(archivo_imagen):
+  """
+  Comprime la imagen para que entre sin problemas dentro de una celda de Google Sheets
+  (máximo 50,000 caracteres). No usa ImgBB ni servicios externos.
+  """
   try:
-    api_key = st.secrets["imgbb_api_key"]
     archivo_imagen.seek(0)
     img = Image.open(archivo_imagen)
     img = ImageOps.exif_transpose(img)
     img = img.convert("RGB")
-    img.thumbnail((800, 800))
+    img.thumbnail((320, 320))
 
+    # Reducir calidad progresivamente si supera el límite seguro de celda
+    for calidad in [65, 50, 35, 25]:
+      buffer = BytesIO()
+      img.save(buffer, format="JPEG", quality=calidad, optimize=True)
+      b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+      data_url = f"data:image/jpeg;base64,{b64}"
+      if len(data_url) < 48000:
+        return data_url
+
+    # Último intento más pequeño si la imagen sigue siendo muy pesada
+    img.thumbnail((220, 220))
     buffer = BytesIO()
-    img.save(buffer, format="JPEG", quality=80, optimize=True)
-    imagen_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
-
-    respuesta = requests.post(
-        "https://api.imgbb.com/1/upload",
-        data={"key": api_key, "image": imagen_base64},
-        timeout=30,
-    )
-    datos = respuesta.json()
-    if respuesta.status_code == 200 and datos.get("success"):
-      return datos["data"]["url"]
-    else:
-      st.error(f"Error de ImgBB: {datos}")
-      return ""
-  except KeyError:
-    st.error("Falta configurar 'imgbb_api_key' en Streamlit Secrets.")
-    return ""
+    img.save(buffer, format="JPEG", quality=30, optimize=True)
+    b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
+    return f"data:image/jpeg;base64,{b64}"
   except Exception as e:
-    st.error(f"Error al subir la imagen: {e}")
+    st.error(f"Error al procesar la imagen: {e}")
     return ""
+
+
+def mostrar_imagen(foto_val, width=None):
+  """Muestra tanto imágenes guardadas en Sheets (base64) como enlaces http."""
+  foto_str = str(foto_val).strip()
+  if foto_str.startswith("data:image") or foto_str.startswith("http"):
+    if width:
+      st.image(foto_str, width=width)
+    else:
+      st.image(foto_str, use_container_width=True)
+    return True
+  return False
 
 
 def cargar_productos(ws):
@@ -241,14 +251,16 @@ def cargar_productos(ws):
 
 
 def selector_foto(prefijo):
-  """Permite tomar foto directo en la app o subir desde galería, con vista previa."""
+  """Opciones para cargar la foto: cámara, galería o pegar un enlace directo."""
   metodo = st.radio(
       "Foto del producto (opcional):",
-      ["Sin foto", "Tomar foto (Cámara)", "Subir de galería"],
+      ["Sin cambios / Sin foto", "Tomar foto (Cámara)", "Subir de galería", "Pegar enlace web"],
       horizontal=True,
       key=f"met_foto_{prefijo}",
   )
   archivo = None
+  enlace_manual = ""
+
   if metodo == "Tomar foto (Cámara)":
     archivo = st.camera_input("Toma la foto aquí", key=f"cam_{prefijo}")
   elif metodo == "Subir de galería":
@@ -257,9 +269,18 @@ def selector_foto(prefijo):
         type=["jpg", "jpeg", "png", "webp"],
         key=f"file_{prefijo}",
     )
+  elif metodo == "Pegar enlace web":
+    enlace_manual = st.text_input(
+        "Pega la URL de la imagen (https://...)",
+        key=f"url_{prefijo}",
+    ).strip()
+
   if archivo is not None:
-    st.image(archivo, width=180, caption="Vista previa lista para subir")
-  return archivo
+    st.image(archivo, width=180, caption="Vista previa lista para guardar en Sheets")
+  elif enlace_manual.startswith("http"):
+    st.image(enlace_manual, width=180, caption="Vista previa del enlace")
+
+  return archivo, enlace_manual
 
 
 try:
@@ -360,9 +381,7 @@ with tab1:
             unsafe_allow_html=True,
         )
 
-        if foto_url.startswith("http"):
-          st.image(foto_url, use_container_width=True)
-        else:
+        if not mostrar_imagen(foto_url):
           st.markdown(
               '<div class="no-photo">Sin foto de ubicación</div>',
               unsafe_allow_html=True,
@@ -483,7 +502,7 @@ with tab3:
         "Ubicación (ej. Pasillo A - Estante 2 - Caja 5)", key="n_ubi"
     ).strip()
 
-    n_archivo = selector_foto("nuevo")
+    n_archivo, n_url_manual = selector_foto("nuevo")
 
     col_s1, col_s2 = st.columns(2)
     with col_s1:
@@ -515,10 +534,12 @@ with tab3:
       else:
         foto_final = ""
         if n_archivo is not None:
-          with st.spinner("Comprimiendo y subiendo foto..."):
-            foto_final = subir_foto_imgbb(n_archivo)
+          with st.spinner("Guardando imagen en Google Sheets..."):
+            foto_final = imagen_a_texto_sheets(n_archivo)
           if not foto_final:
-            st.stop()  # Detiene aquí para mostrar el error exacto si falla ImgBB
+            st.stop()
+        elif n_url_manual.startswith("http"):
+          foto_final = n_url_manual
 
         ws_productos.append_row(
             [
@@ -557,11 +578,11 @@ with tab3:
     )
     e_foto_actual = str(fila_e.get("foto_url", "")).strip()
 
-    if e_foto_actual.startswith("http"):
+    if e_foto_actual.startswith("data:image") or e_foto_actual.startswith("http"):
       st.caption("Foto actual:")
-      st.image(e_foto_actual, width=160)
+      mostrar_imagen(e_foto_actual, width=160)
 
-    e_archivo = selector_foto(f"edit_{cod_edit}")
+    e_archivo, e_url_manual = selector_foto(f"edit_{cod_edit}")
 
     e_stock = st.number_input(
         "Stock actual",
@@ -598,11 +619,13 @@ with tab3:
     if st.button("Actualizar Producto", type="primary", use_container_width=True):
       e_foto_final = e_foto_actual
       if e_archivo is not None:
-        with st.spinner("Comprimiendo y subiendo nueva foto..."):
-          url_nueva = subir_foto_imgbb(e_archivo)
-        if not url_nueva:
-          st.stop()  # Detiene aquí para mostrar el error exacto si falla ImgBB
-        e_foto_final = url_nueva
+        with st.spinner("Guardando imagen en Google Sheets..."):
+          nueva_foto = imagen_a_texto_sheets(e_archivo)
+        if not nueva_foto:
+          st.stop()
+        e_foto_final = nueva_foto
+      elif e_url_manual.startswith("http"):
+        e_foto_final = e_url_manual
 
       todos_cod = ws_productos.col_values(1)
       idx = todos_cod.index(cod_edit) + 1

@@ -113,6 +113,14 @@ st.markdown(
         font-size: 12px;
         font-weight: 500;
     }
+    .chip-prov {
+        background: #dbeafe;
+        color: #1d4ed8;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
     .ubi-box {
         background: #f8fafc;
         border: 1px solid #cbd5e1;
@@ -184,8 +192,11 @@ st.markdown(
 
 
 # ==========================================
-# 2. CONEXIÓN A GOOGLE SHEETS Y UTILIDADES
+# 2. CONSTANTES, CONEXIÓN Y UTILIDADES
 # ==========================================
+PROVEEDORES = ["Ardiles Import", "Via Solutec"]
+
+
 @st.cache_resource
 def conectar_sheets():
   credenciales = dict(st.secrets["gcp_service_account"])
@@ -204,7 +215,7 @@ def parse_num(valor):
 def imagen_a_texto_sheets(archivo_imagen):
   """
   Comprime la imagen para que entre sin problemas dentro de una celda de Google Sheets
-  (máximo 50,000 caracteres). No usa ImgBB ni servicios externos.
+  (máximo 50,000 caracteres).
   """
   try:
     archivo_imagen.seek(0)
@@ -232,7 +243,6 @@ def imagen_a_texto_sheets(archivo_imagen):
 
 
 def mostrar_imagen(foto_val, width=None):
-  """Muestra tanto imágenes guardadas en Sheets (base64) como enlaces http."""
   foto_str = str(foto_val).strip()
   if foto_str.startswith("data:image") or foto_str.startswith("http"):
     if width:
@@ -245,28 +255,30 @@ def mostrar_imagen(foto_val, width=None):
 
 def cargar_productos(ws):
   datos = ws.get_all_records()
+  columnas = [
+      "codigo",
+      "nombre",
+      "categoria",
+      "tamano",
+      "unidad",
+      "ubicacion",
+      "foto_url",
+      "stock_actual",
+      "stock_minimo",
+      "costo",
+      "margen",
+      "precio_venta",
+      "proveedor",
+  ]
   if not datos:
-    return pd.DataFrame(
-        columns=[
-            "codigo",
-            "nombre",
-            "categoria",
-            "tamano",
-            "unidad",
-            "ubicacion",
-            "foto_url",
-            "stock_actual",
-            "stock_minimo",
-            "costo",
-            "margen",
-            "precio_venta",
-        ]
-    )
-  return pd.DataFrame(datos)
+    return pd.DataFrame(columns=columnas)
+  df_tmp = pd.DataFrame(datos)
+  if "proveedor" not in df_tmp.columns:
+    df_tmp["proveedor"] = "Sin asignar"
+  return df_tmp
 
 
 def selector_foto(prefijo):
-  """Opciones para cargar la foto: cámara, galería o pegar un enlace directo."""
   metodo = st.radio(
       "Foto del producto (opcional):",
       [
@@ -342,26 +354,43 @@ if "boleta" not in st.session_state:
 # ==========================================
 # 4. PESTAÑAS PRINCIPALES
 # ==========================================
-tab1, tab2, tab3 = st.tabs(
-    ["Buscar Producto", "Boleta", "Gestionar Inventario"]
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["🔍 Buscar", "📋 Pedidos", "🧾 Boleta", "✏️ Inventario"]
 )
 
 
 # ---------- PESTAÑA 1: BUSCAR PRODUCTO ----------
 with tab1:
-  busqueda = st.text_input(
-      "Buscar por nombre o código:", placeholder="Ej: clavo, FER001..."
-  )
+  col_b1, col_b2 = st.columns([2, 1.2])
+  with col_b1:
+    busqueda = st.text_input(
+        "Buscar por nombre o código:",
+        placeholder="Ej: clavo, FER001...",
+        label_visibility="collapsed",
+    )
+  with col_b2:
+    prov_filtro = st.selectbox(
+        "Proveedor:",
+        ["Todos"] + PROVEEDORES,
+        label_visibility="collapsed",
+    )
 
   if not df.empty:
+    df_filtrado = df.copy()
     if busqueda.strip():
       b = busqueda.strip().lower()
-      df_filtrado = df[
-          df["nombre"].astype(str).str.lower().str.contains(b, na=False)
-          | df["codigo"].astype(str).str.lower().str.contains(b, na=False)
+      df_filtrado = df_filtrado[
+          df_filtrado["nombre"].astype(str).str.lower().str.contains(b, na=False)
+          | df_filtrado["codigo"]
+          .astype(str)
+          .str.lower()
+          .str.contains(b, na=False)
       ]
-    else:
-      df_filtrado = df
+    if prov_filtro != "Todos":
+      df_filtrado = df_filtrado[
+          df_filtrado["proveedor"].astype(str).str.strip().str.lower()
+          == prov_filtro.lower()
+      ]
 
     if df_filtrado.empty:
       st.info("No se encontraron productos con esa búsqueda.")
@@ -373,6 +402,7 @@ with tab1:
         tamano = str(row.get("tamano", "-"))
         unidad = str(row.get("unidad", "-"))
         ubicacion = str(row.get("ubicacion", "-"))
+        proveedor = str(row.get("proveedor", "Sin asignar")).strip() or "Sin asignar"
         foto_url = str(row.get("foto_url", "")).strip()
         stock_actual = parse_num(row.get("stock_actual", 0))
         stock_min = parse_num(row.get("stock_minimo", 0))
@@ -383,13 +413,13 @@ with tab1:
             if stock_actual <= stock_min
             else "stock-badge"
         )
+        alerta_txt = " (¡Pedir!)" if stock_actual <= stock_min else ""
 
-        # Incluir la foto como HTML <img> dentro del mismo bloque de la tarjeta
         if foto_url.startswith("data:image") or foto_url.startswith("http"):
           bloque_foto = (
               f'<div class="prod-img-wrap">'
               f'<img src="{foto_url}" class="prod-img" alt="{nombre}">'
-              f'</div>'
+              f"</div>"
           )
         else:
           bloque_foto = '<div class="no-photo">Sin foto de ubicación</div>'
@@ -405,6 +435,7 @@ with tab1:
                     <span class="chip">Categoría: {categoria}</span>
                     <span class="chip">Tamaño: {tamano}</span>
                     <span class="chip">Unidad: {unidad}</span>
+                    <span class="chip-prov">🚚 {proveedor}</span>
                 </div>
                 <div class="ubi-box">
                     📍 <strong>Ubicación:</strong> {ubicacion}
@@ -412,7 +443,7 @@ with tab1:
                 {bloque_foto}
                 <div class="price-row">
                     <span class="price-val">S/ {precio_venta:.2f}</span>
-                    <span class="{stock_clase}">Stock: {stock_actual:g} {unidad}</span>
+                    <span class="{stock_clase}">Stock: {stock_actual:g} {unidad}{alerta_txt}</span>
                 </div>
             </div>
             """,
@@ -447,13 +478,62 @@ with tab1:
     st.info("No hay productos registrados todavía.")
 
 
-# ---------- PESTAÑA 2: BOLETA ----------
+# ---------- PESTAÑA 2: PEDIDOS AUTOMÁTICOS POR STOCK BAJO ----------
 with tab2:
+  st.subheader("Lista automática de stock bajo")
+  st.caption(
+      "Se añaden automáticamente todos los productos cuyo stock actual es igual"
+      " o menor al stock mínimo configurado."
+  )
+
+  if not df.empty:
+    df_ped = df.copy()
+    df_ped["_stk"] = df_ped["stock_actual"].apply(parse_num)
+    df_ped["_min"] = df_ped["stock_minimo"].apply(parse_num)
+    df_ped["_prov"] = (
+        df_ped["proveedor"]
+        .astype(str)
+        .str.strip()
+        .replace({"": "Sin asignar", "nan": "Sin asignar"})
+    )
+
+    bajos = df_ped[df_ped["_stk"] <= df_ped["_min"]]
+
+    if bajos.empty:
+      st.success("Todo tu inventario está por encima del stock mínimo.")
+    else:
+      orden_provs = PROVEEDORES + [
+          p for p in sorted(bajos["_prov"].unique()) if p not in PROVEEDORES
+      ]
+      for prov in orden_provs:
+        items_prov = bajos[bajos["_prov"] == prov]
+        if items_prov.empty:
+          continue
+
+        with st.expander(f"🚚 {prov} ({len(items_prov)} productos)", expanded=True):
+          texto_wa = f"Pedido para *{prov}*:\n"
+          for _, r in items_prov.iterrows():
+            nom = str(r.get("nombre", ""))
+            cod = str(r.get("codigo", ""))
+            uni = str(r.get("unidad", ""))
+            stk = r["_stk"]
+            min_p = r["_min"]
+            st.write(
+                f"• **{nom}** (`{cod}`) — Quedan: **{stk:g} {uni}** (Mín:"
+                f" {min_p:g})"
+            )
+            texto_wa += f"- {nom} ({cod}) | Quedan: {stk:g} {uni}\n"
+
+          st.code(texto_wa, language="text")
+  else:
+    st.info("No hay productos registrados todavía.")
+
+
+# ---------- PESTAÑA 3: BOLETA ----------
+with tab3:
   st.subheader("Detalle de Boleta")
   if not st.session_state.boleta:
-    st.info(
-        "La boleta está vacía. Agrega productos desde **Buscar Producto**."
-    )
+    st.info("La boleta está vacía. Agrega productos desde **Buscar**.")
   else:
     total = 0.0
     for i, item in enumerate(st.session_state.boleta):
@@ -507,8 +587,8 @@ with tab2:
           st.error(f"Error al registrar la venta: {e}")
 
 
-# ---------- PESTAÑA 3: GESTIONAR INVENTARIO (CRUD) ----------
-with tab3:
+# ---------- PESTAÑA 4: GESTIONAR INVENTARIO (CRUD) ----------
+with tab4:
   accion = st.radio(
       "¿Qué deseas hacer?",
       ["Nuevo Producto", "Editar Producto", "Eliminar Producto"],
@@ -525,6 +605,7 @@ with tab3:
     n_ubi = st.text_input(
         "Ubicación (ej. Pasillo A - Estante 2 - Caja 5)", key="n_ubi"
     ).strip()
+    n_prov = st.selectbox("Proveedor:", PROVEEDORES, key="n_prov")
 
     n_archivo, n_url_manual = selector_foto("nuevo")
 
@@ -535,7 +616,7 @@ with tab3:
       )
     with col_s2:
       n_min = st.number_input(
-          "Stock mínimo", min_value=0.0, value=5.0, key="n_min"
+          "Stock mínimo (avisa en Pedidos)", min_value=0.0, value=5.0, key="n_min"
       )
 
     col_p1, col_p2 = st.columns(2)
@@ -587,6 +668,7 @@ with tab3:
                 f"{n_costo:.2f}",
                 f"{n_margen:.4f}",
                 f"{n_precio:.2f}",
+                n_prov,
             ],
             value_input_option="RAW",
         )
@@ -608,8 +690,16 @@ with tab3:
         value=str(fila_e.get("ubicacion", "")),
         key=f"e_ubi_{cod_edit}",
     )
-    e_foto_actual = str(fila_e.get("foto_url", "")).strip()
 
+    prov_actual = str(fila_e.get("proveedor", "")).strip()
+    idx_prov = (
+        PROVEEDORES.index(prov_actual) if prov_actual in PROVEEDORES else 0
+    )
+    e_prov = st.selectbox(
+        "Proveedor:", PROVEEDORES, index=idx_prov, key=f"e_prov_{cod_edit}"
+    )
+
+    e_foto_actual = str(fila_e.get("foto_url", "")).strip()
     if e_foto_actual.startswith("data:image") or e_foto_actual.startswith(
         "http"
     ):
@@ -618,11 +708,20 @@ with tab3:
 
     e_archivo, e_url_manual = selector_foto(f"edit_{cod_edit}")
 
-    e_stock = st.number_input(
-        "Stock actual",
-        value=parse_num(fila_e.get("stock_actual", 0)),
-        key=f"e_stk_{cod_edit}",
-    )
+    col_es1, col_es2 = st.columns(2)
+    with col_es1:
+      e_stock = st.number_input(
+          "Stock actual",
+          value=parse_num(fila_e.get("stock_actual", 0)),
+          key=f"e_stk_{cod_edit}",
+      )
+    with col_es2:
+      e_min = st.number_input(
+          "Stock mínimo (avisa en Pedidos)",
+          min_value=0.0,
+          value=parse_num(fila_e.get("stock_minimo", 5)),
+          key=f"e_min_{cod_edit}",
+      )
 
     col_ep1, col_ep2 = st.columns(2)
     with col_ep1:
@@ -667,9 +766,10 @@ with tab3:
       ws_productos.update_cell(idx, 6, e_ubi)
       ws_productos.update_cell(idx, 7, e_foto_final)
       ws_productos.update_cell(idx, 8, e_stock)
+      ws_productos.update_cell(idx, 9, e_min)
       ws_productos.update(
-          range_name=f"J{idx}:L{idx}",
-          values=[[f"{e_costo:.2f}", f"{e_margen:.4f}", f"{e_precio:.2f}"]],
+          range_name=f"J{idx}:M{idx}",
+          values=[[f"{e_costo:.2f}", f"{e_margen:.4f}", f"{e_precio:.2f}", e_prov]],
           value_input_option="RAW",
       )
       st.success("Producto actualizado correctamente.")

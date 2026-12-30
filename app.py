@@ -310,6 +310,16 @@ st.markdown("""
             font-size: 1.45rem;
         }
     }
+    /* Ocultar menú de Streamlit, barra de GitHub (Fork) y pie de página */
+    #MainMenu {visibility: hidden !important;}
+    footer {visibility: hidden !important;}
+    header[data-testid="stHeader"] {display: none !important;}
+    .stDeployButton {display: none !important;}
+    [data-testid="stToolbar"] {display: none !important;}
+    [data-testid="stDecoration"] {display: none !important;}
+    /* Ocultar insignia flotante inferior derecha (corona de Streamlit Cloud) */
+    [class*="viewerBadge_container"] {display: none !important;}
+    [class*="viewerBadge_link"] {display: none !important;}
 </style>
 """, unsafe_allow_html=True)
 

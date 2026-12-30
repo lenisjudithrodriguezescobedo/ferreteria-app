@@ -493,19 +493,20 @@ with tab3:
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
-      n_costo_txt = st.text_input("Costo (S/)", value="0.00", key="n_costo")
+      n_costo_txt = st.text_input("Costo por unidad (S/)", value="0.00", key="n_costo")
     with col_p2:
       n_precio_txt = st.text_input("Precio de venta (S/)", value="0.00", key="n_precio")
 
     n_costo = parse_num(n_costo_txt)
     n_precio = parse_num(n_precio_txt)
-    ganancia_soles = round(n_precio - n_costo, 2)
-    n_margen = round((ganancia_soles / n_costo), 4) if n_costo > 0 else 0.0
+    ganancia_unit = round(n_precio - n_costo, 2)
+    n_margen = round((ganancia_unit / n_costo), 4) if n_costo > 0 else 0.0
     margen_pct = n_margen * 100
+    ganancia_total = round(ganancia_unit * n_stock, 2)
 
     st.info(
-        f"Ganancia: **S/ {ganancia_soles:.2f}** &nbsp;|&nbsp; "
-        f"Margen: **{margen_pct:.1f}%**"
+        f"**Ganancia por unidad:** S/ {ganancia_unit:.2f} ({margen_pct:.1f}%)  \n"
+        f"**Ganancia total ({n_stock:g} en stock):** S/ {ganancia_total:.2f}"
     )
 
     if st.button("Guardar Producto", type="primary", use_container_width=True):
@@ -569,7 +570,7 @@ with tab3:
     col_ep1, col_ep2 = st.columns(2)
     with col_ep1:
       e_costo_txt = st.text_input(
-          "Costo (S/)",
+          "Costo por unidad (S/)",
           value=f"{parse_num(fila_e.get('costo', 0)):.2f}",
           key=f"e_costo_{cod_edit}",
       )
@@ -582,13 +583,14 @@ with tab3:
 
     e_costo = parse_num(e_costo_txt)
     e_precio = parse_num(e_precio_txt)
-    e_ganancia = round(e_precio - e_costo, 2)
-    e_margen = round((e_ganancia / e_costo), 4) if e_costo > 0 else 0.0
+    e_ganancia_unit = round(e_precio - e_costo, 2)
+    e_margen = round((e_ganancia_unit / e_costo), 4) if e_costo > 0 else 0.0
     e_margen_pct = e_margen * 100
+    e_ganancia_total = round(e_ganancia_unit * e_stock, 2)
 
     st.info(
-        f"Ganancia: **S/ {e_ganancia:.2f}** &nbsp;|&nbsp; "
-        f"Margen: **{e_margen_pct:.1f}%**"
+        f"**Ganancia por unidad:** S/ {e_ganancia_unit:.2f} ({e_margen_pct:.1f}%)  \n"
+        f"**Ganancia total ({e_stock:g} en stock):** S/ {e_ganancia_total:.2f}"
     )
 
     if st.button("Actualizar Producto", type="primary", use_container_width=True):

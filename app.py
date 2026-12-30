@@ -11,111 +11,106 @@ from fpdf import FPDF
 st.set_page_config(page_title="Sistema de Ferretería", page_icon="🛠️", layout="wide")
 
 # ---------------------------------------------------------
-# ESTILOS UI/UX INDUSTRIAL MODERNO (FORZANDO MODO CLARO EN MÓVIL)
+# ESTILOS UI/UX INDUSTRIAL AZUL ACERO (MODO CLARO FORZADO)
 # ---------------------------------------------------------
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-    /* Forzar esquema claro y tipografía limpia en PC y celulares con modo oscuro */
     :root {
         color-scheme: light;
     }
 
     html, body, .stApp {
-        background-color: #F4F6F9 !important;
+        background-color: #E2E8F0 !important;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
         color: #1E293B !important;
     }
 
-    /* Asegurar legibilidad de etiquetas y párrafos en modo oscuro del móvil */
-    .stApp p, .stApp label, .stApp span, .stApp div, .stApp h1, .stApp h2, .stApp h3 {
+    /* Asegurar legibilidad general en PC y celulares con modo oscuro */
+    .stApp p, .stApp label, .stApp span, .stApp div, .stApp h2, .stApp h3 {
         color: #1E293B;
     }
 
-    /* Banner superior compacto con degradado azul pizarra */
+    /* Banner superior en azul acero profundo */
     .banner-ferreteria {
-        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
-        padding: 1.1rem 1.4rem;
+        background: linear-gradient(135deg, #1E3A5F 0%, #0F233C 100%);
+        padding: 1.2rem 1.5rem;
         border-radius: 14px;
-        border-left: 6px solid #D97706;
-        margin-bottom: 1.2rem;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+        border-bottom: 4px solid #3B82F6;
+        margin-bottom: 1.25rem;
+        box-shadow: 0 6px 16px rgba(15, 35, 60, 0.2);
         display: flex;
         align-items: center;
         gap: 14px;
     }
     .banner-icon {
-        width: 42px;
-        height: 42px;
-        background: rgba(217, 119, 6, 0.18);
-        border: 1px solid rgba(217, 119, 6, 0.4);
+        width: 46px;
+        height: 46px;
+        background: rgba(59, 130, 246, 0.18);
+        border: 1px solid rgba(59, 130, 246, 0.45);
         border-radius: 10px;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    .banner-text h1 {
+    .banner-ferreteria h1,
+    .stApp .banner-ferreteria h1 {
         color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
-        font-size: 1.35rem !important;
-        font-weight: 800 !important;
+        font-size: 1.75rem !important;
+        font-weight: 700 !important;
         letter-spacing: -0.02em;
-        line-height: 1.2 !important;
-    }
-    .banner-text p {
-        color: #CBD5E1 !important;
-        margin: 0.2rem 0 0 0 !important;
-        font-size: 0.85rem !important;
-        font-weight: 400;
+        line-height: 1.15 !important;
     }
 
-    /* Pestañas (Tabs) modernas con línea ámbar */
+    /* Pestañas (Tabs) en azul acero vibrante */
     .stTabs [data-baseweb="tab-list"] {
         gap: 6px;
-        border-bottom: 2px solid #E2E8F0;
+        border-bottom: 2px solid #CBD5E1;
         background-color: transparent;
     }
     button[data-baseweb="tab"] {
         font-weight: 600 !important;
-        font-size: 0.92rem !important;
-        color: #64748B !important;
+        font-size: 0.94rem !important;
+        color: #475569 !important;
         background-color: transparent !important;
-        padding: 0.65rem 0.9rem !important;
+        padding: 0.65rem 1rem !important;
         border-radius: 8px 8px 0 0 !important;
         transition: all 0.2s ease;
     }
     button[data-baseweb="tab"]:hover {
-        color: #1E293B !important;
-        background-color: #E2E8F0 !important;
+        color: #1E3A5F !important;
+        background-color: rgba(255, 255, 255, 0.6) !important;
     }
     button[data-baseweb="tab"][aria-selected="true"] {
-        color: #D97706 !important;
-        border-bottom: 3px solid #D97706 !important;
+        color: #1D4ED8 !important;
+        border-bottom: 3px solid #1D4ED8 !important;
+        background-color: rgba(255, 255, 255, 0.5) !important;
     }
-    /* Asegurar que el texto interno de la pestaña tome el color correcto */
     button[data-baseweb="tab"][aria-selected="true"] p {
-        color: #D97706 !important;
+        color: #1D4ED8 !important;
         font-weight: 700 !important;
     }
     button[data-baseweb="tab"][aria-selected="false"] p {
-        color: #64748B !important;
+        color: #475569 !important;
     }
 
-    /* Buscador cómodo y rápido para mostrador */
+    /* Buscador cómodo y rápido */
     div[data-baseweb="input"] {
         background-color: #FFFFFF !important;
-        border: 1.5px solid #CBD5E1 !important;
+        border: 1.5px solid #94A3B8 !important;
         border-radius: 10px !important;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
         min-height: 48px !important;
         transition: all 0.2s ease;
     }
     div[data-baseweb="input"]:focus-within {
-        border-color: #D97706 !important;
-        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18) !important;
+        border-color: #1D4ED8 !important;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18) !important;
     }
     input[type="text"], input[type="number"] {
         background-color: #FFFFFF !important;
@@ -125,94 +120,107 @@ st.markdown("""
         -webkit-text-fill-color: #1E293B !important;
     }
     input::placeholder {
-        color: #94A3B8 !important;
-        -webkit-text-fill-color: #94A3B8 !important;
+        color: #64748B !important;
+        -webkit-text-fill-color: #64748B !important;
     }
 
-    /* Contenedor de tarjeta de producto */
+    /* Tarjeta de producto con borde superior azul acero */
     [data-testid="stVerticalBlockBorderWrapper"] {
         background-color: #FFFFFF !important;
         border-radius: 14px !important;
-        border: 1px solid #E2E8F0 !important;
-        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05) !important;
-        padding: 1rem 1.1rem !important;
-        margin-bottom: 0.9rem !important;
+        border: 1px solid #CBD5E1 !important;
+        border-top: 3px solid #1E3A5F !important;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+        padding: 1.1rem 1.2rem !important;
+        margin-bottom: 1rem !important;
     }
 
-    /* Componentes internos de la tarjeta */
+    /* Encabezado interno de la tarjeta */
     .prod-header {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 0.65rem;
+        gap: 10px;
+        margin-bottom: 0.7rem;
     }
     .prod-title {
-        font-size: 1.25rem;
+        font-size: 1.28rem;
         font-weight: 800;
         color: #0F172A !important;
         margin: 0;
         line-height: 1.2;
     }
     .prod-badge-code {
-        background-color: #E2E8F0;
-        color: #334155 !important;
+        background-color: #1E3A5F !important;
+        color: #FFFFFF !important;
+        -webkit-text-fill-color: #FFFFFF !important;
         font-size: 0.78rem;
         font-weight: 700;
-        padding: 3px 9px;
+        padding: 4px 10px;
         border-radius: 6px;
-        letter-spacing: 0.03em;
+        letter-spacing: 0.04em;
     }
+
+    /* Etiquetas (Pills) en azul suave */
     .pills-row {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.8rem;
     }
     .info-pill {
-        background-color: #F1F5F9;
-        border: 1px solid #E2E8F0;
-        color: #475569 !important;
+        background-color: #EFF6FF !important;
+        border: 1px solid #BFDBFE !important;
+        color: #1E40AF !important;
         font-size: 0.8rem;
         font-weight: 500;
-        padding: 3px 10px;
+        padding: 4px 10px;
         border-radius: 999px;
     }
     .info-pill strong {
-        color: #1E293B !important;
-        font-weight: 600;
+        color: #1E40AF !important;
+        font-weight: 700;
     }
+
+    /* Caja de ubicación destacada */
     .ubicacion-box {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-left: 4px solid #0F172A;
+        background-color: #F0F9FF !important;
+        border: 1px solid #BAE6FD !important;
+        border-left: 4px solid #0284C7 !important;
         border-radius: 8px;
-        padding: 0.5rem 0.75rem;
-        margin-bottom: 0.85rem;
+        padding: 0.55rem 0.85rem;
+        margin-bottom: 0.9rem;
         display: flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.88rem;
-        color: #334155 !important;
+        font-size: 0.9rem;
+        color: #0C4A6E !important;
     }
     .ubicacion-box strong {
-        color: #0F172A !important;
+        color: #0369A1 !important;
     }
+
+    /* Franja inferior de Precio y Stock */
     .precio-stock-row {
+        background-color: #F8FAFC;
+        border-top: 1px solid #E2E8F0;
+        border-radius: 0 0 10px 10px;
+        padding: 0.7rem 0.9rem;
+        margin-top: 0.4rem;
         display: flex;
         align-items: center;
+        justify-content: space-between;
         flex-wrap: wrap;
         gap: 12px;
-        margin-top: 0.3rem;
     }
     .precio-valor {
         font-size: 1.65rem;
         font-weight: 800;
-        color: #0F172A !important;
+        color: #0F233C !important;
         letter-spacing: -0.02em;
     }
     .stock-badge {
-        font-size: 0.82rem;
+        font-size: 0.84rem;
         font-weight: 700;
         padding: 5px 12px;
         border-radius: 8px;
@@ -249,7 +257,7 @@ st.markdown("""
         justify-content: center;
         gap: 6px;
         height: 100%;
-        min-height: 130px;
+        min-height: 145px;
     }
     .no-photo-box span {
         color: #64748B !important;
@@ -259,29 +267,29 @@ st.markdown("""
 
     /* Botones principales y secundarios */
     .stButton > button[kind="primary"] {
-        background-color: #D97706 !important;
+        background-color: #1E3A5F !important;
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 10px !important;
         font-weight: 700 !important;
         padding: 0.55rem 1.2rem !important;
-        box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25) !important;
+        box-shadow: 0 2px 6px rgba(30, 58, 95, 0.25) !important;
     }
     .stButton > button[kind="primary"] p {
         color: #FFFFFF !important;
     }
     .stButton > button[kind="primary"]:hover {
-        background-color: #B45309 !important;
+        background-color: #1D4ED8 !important;
     }
     .stButton > button[kind="secondary"] {
         background-color: #FFFFFF !important;
         color: #1E293B !important;
-        border: 1px solid #CBD5E1 !important;
+        border: 1px solid #94A3B8 !important;
         border-radius: 10px !important;
         font-weight: 600 !important;
     }
 
-    /* Ajuste sutil para pantallas móviles */
+    /* Ajustes para pantallas móviles */
     @media (max-width: 640px) {
         .block-container {
             padding-top: 1rem !important;
@@ -289,7 +297,11 @@ st.markdown("""
             padding-right: 0.8rem !important;
         }
         .banner-ferreteria {
-            padding: 0.9rem 1rem;
+            padding: 1rem 1.1rem;
+        }
+        .banner-ferreteria h1,
+        .stApp .banner-ferreteria h1 {
+            font-size: 1.45rem !important;
         }
         .prod-title {
             font-size: 1.15rem;
@@ -368,19 +380,16 @@ def generar_boleta_pdf(cliente, dni, carrito, total, metodo_pago):
     return bytes(pdf.output())
 
 # ---------------------------------------------------------
-# ENCABEZADO MODERNO CON ÍCONO VECTORIAL
+# ENCABEZADO MODERNO (SOLO TÍTULO + ÍCONO)
 # ---------------------------------------------------------
 st.markdown("""
 <div class="banner-ferreteria">
     <div class="banner-icon">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
     </div>
-    <div class="banner-text">
-        <h1>Sistema de Ferretería</h1>
-        <p>Inventario inteligente, ubicación rápida y punto de venta</p>
-    </div>
+    <h1>Sistema de Ferretería</h1>
 </div>
 """, unsafe_allow_html=True)
 
@@ -444,7 +453,7 @@ with tab1:
                         <span class="info-pill">Unidad: <strong>{row['unidad']}</strong></span>
                     </div>
                     <div class="ubicacion-box">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
                             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                             <circle cx="12" cy="10" r="3"/>
                         </svg>

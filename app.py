@@ -4,6 +4,17 @@ from io import BytesIO
 import gspread
 import pandas as pd
 from PIL import Image, ImageOps
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import inch
+from reportlab.platypus import (
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 import streamlit as st
 
 # ==========================================
@@ -180,7 +191,6 @@ st.markdown(
         border: 1px dashed #cbd5e1;
         margin-bottom: 12px;
     }
-    /* Diseño de boleta generada */
     .boleta-box {
         background: #ffffff;
         border: 2px solid #0f294a;
@@ -238,7 +248,8 @@ st.markdown(
         border-top: 2px dashed #cbd5e1;
         padding-top: 10px;
     }
-    div.stButton > button {
+    div.stButton > button,
+    div.stDownloadButton > button {
         border-radius: 10px;
         font-weight: 600;
     }
@@ -288,6 +299,115 @@ def fmt_stock(valor, unidad_txt):
   if es_unidad_decimal(unidad_txt):
     return f"{val:g}"
   return f"{int(val)}"
+
+
+def generar_pdf_boleta(boleta_data):
+  """Genera un archivo PDF profesional en memoria para la boleta de venta."""
+  buffer = BytesIO()
+  doc = SimpleDocTemplate(
+      buffer,
+      pagesize=letter,
+      rightMargin=40,
+      leftMargin=40,
+      topMargin=40,
+      bottomMargin=40,
+  )
+  styles = getSampleStyleSheet()
+  style_title = ParagraphStyle(
+      "BoletaTitle",
+      parent=styles["Heading1"],
+      fontSize=20,
+      textColor=colors.HexColor("#0f294a"),
+      alignment=1,
+      spaceAfter=4,
+  )
+  style_sub = ParagraphStyle(
+      "BoletaSub",
+      parent=styles["Normal"],
+      fontSize=11,
+      textColor=colors.HexColor("#475569"),
+      alignment=1,
+      spaceAfter=14,
+  )
+  style_normal = ParagraphStyle(
+      "BoletaNormal",
+      parent=styles["Normal"],
+      fontSize=10,
+      textColor=colors.HexColor("#0f172a"),
+      leading=15,
+  )
+  style_total = ParagraphStyle(
+      "BoletaTotal",
+      parent=styles["Heading2"],
+      fontSize=14,
+      textColor=colors.HexColor("#0f294a"),
+      alignment=2,
+      spaceBefore=12,
+  )
+
+  elementos = []
+  elementos.append(
+      Paragraph(f"FERRETERÍA {NOMBRE_FERRETERIA.upper()}", style_title)
+  )
+  elementos.append(
+      Paragraph(f"BOLETA DE VENTA N° {boleta_data['nro_boleta']}", style_sub)
+  )
+
+  elementos.append(
+      Paragraph(
+          f"<b>Fecha:</b> {boleta_data['fecha']}<br/>"
+          f"<b>Cliente:</b> {boleta_data['cliente_nombre']}<br/>"
+          f"<b>DNI:</b> {boleta_data['cliente_dni']}",
+          style_normal,
+      )
+  )
+  elementos.append(Spacer(1, 0.25 * inch))
+
+  filas_tabla = [["Cant.", "Producto", "P. Unit.", "Subtotal"]]
+  for it in boleta_data["items"]:
+    u_it = it.get("unidad", "Unidad")
+    filas_tabla.append([
+        fmt_stock(it["cantidad"], u_it),
+        str(it["nombre"]),
+        f"S/ {it['precio_unit']:.2f}",
+        f"S/ {it['subtotal']:.2f}",
+    ])
+
+  tabla = Table(
+      filas_tabla,
+      colWidths=[0.8 * inch, 3.8 * inch, 1.1 * inch, 1.1 * inch],
+  )
+  tabla.setStyle(
+      TableStyle([
+          ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f294a")),
+          ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+          ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+          ("FONTSIZE", (0, 0), (-1, 0), 10),
+          ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+          ("TOPPADDING", (0, 0), (-1, 0), 8),
+          ("ALIGN", (0, 0), (0, -1), "CENTER"),
+          ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+          ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+          ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+          ("FONTSIZE", (0, 1), (-1, -1), 10),
+          ("TOPPADDING", (0, 1), (-1, -1), 6),
+          ("BOTTOMPADDING", (0, 1), (-1, -1), 6),
+      ])
+  )
+  elementos.append(tabla)
+  elementos.append(
+      Paragraph(f"TOTAL: S/ {boleta_data['total']:.2f}", style_total)
+  )
+  elementos.append(Spacer(1, 0.35 * inch))
+  elementos.append(
+      Paragraph(
+          "¡Gracias por su compra en Ferretería FerroVilla!", style_sub
+      )
+  )
+
+  doc.build(elementos)
+  buffer.seek(0)
+  return buffer.getvalue()
 
 
 def imagen_a_texto_sheets(archivo_imagen):
@@ -634,7 +754,6 @@ with tab2:
 with tab3:
   st.subheader("Boleta de Venta")
 
-  # Mostrar la boleta recién generada si ya se confirmó una venta
   if st.session_state.ultima_boleta is not None and not st.session_state.boleta:
     b = st.session_state.ultima_boleta
     filas_html = ""
@@ -683,7 +802,16 @@ with tab3:
         unsafe_allow_html=True,
     )
 
-    # Texto listo para enviar por WhatsApp o imprimir
+    pdf_bytes = generar_pdf_boleta(b)
+    st.download_button(
+        label="📄 Descargar Boleta en PDF",
+        data=pdf_bytes,
+        file_name=f"Boleta_FerroVilla_{b['nro_boleta']}.pdf",
+        mime="application/pdf",
+        type="primary",
+        use_container_width=True,
+    )
+
     texto_boleta = (
         f"*FERRETERÍA {NOMBRE_FERRETERIA.upper()}*\n"
         f"Boleta N° {b['nro_boleta']}\n"
@@ -700,7 +828,7 @@ with tab3:
       )
     texto_boleta += f"--------------------------\n*TOTAL: S/ {b['total']:.2f}*"
 
-    st.caption("Copia esta boleta para enviarla por WhatsApp:")
+    st.caption("También puedes copiar este texto para WhatsApp:")
     st.code(texto_boleta, language="text")
 
     if st.button("🆕 Nueva venta", use_container_width=True):
@@ -740,7 +868,10 @@ with tab3:
       ).strip()
     with col_cli2:
       cliente_dni = st.text_input(
-          "DNI del cliente:", placeholder="Ej: 12345678", max_chars=8, key="cli_dni"
+          "DNI del cliente:",
+          placeholder="Ej: 12345678",
+          max_chars=8,
+          key="cli_dni",
       ).strip()
 
     col_v1, col_v2 = st.columns(2)

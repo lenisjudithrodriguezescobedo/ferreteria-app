@@ -26,30 +26,37 @@ st.markdown(
     header[data-testid="stHeader"] {
         background: transparent;
     }
-    /* Banner superior */
+    /* Banner superior con toque celeste */
     .banner {
-        background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-        color: #ffffff;
+        background: linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%);
+        color: #f8fafc;
         padding: 18px 20px;
         border-radius: 14px;
         margin-bottom: 18px;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+        box-shadow: 0 4px 12px rgba(11, 25, 44, 0.18);
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
+        border: 1px solid rgba(56, 189, 248, 0.25);
     }
     .banner-icon {
-        background: rgba(255, 255, 255, 0.12);
-        padding: 10px;
-        border-radius: 10px;
+        background: rgba(56, 189, 248, 0.14);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #38bdf8;
+        padding: 10px 12px;
+        border-radius: 12px;
         font-size: 22px;
         line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
     .banner-title {
         font-size: 22px;
         font-weight: 700;
         margin: 0;
         letter-spacing: -0.3px;
+        color: #ffffff;
     }
     /* Tarjeta de producto */
     .prod-card {
@@ -75,8 +82,8 @@ st.markdown(
         margin: 0;
     }
     .prod-code {
-        background: #1e293b;
-        color: #ffffff;
+        background: #0f172a;
+        color: #38bdf8;
         padding: 3px 10px;
         border-radius: 6px;
         font-size: 12px;
@@ -100,7 +107,7 @@ st.markdown(
     .ubi-box {
         background: #f8fafc;
         border: 1px solid #cbd5e1;
-        border-left: 4px solid #2563eb;
+        border-left: 4px solid #38bdf8;
         border-radius: 8px;
         padding: 8px 12px;
         font-size: 13px;
@@ -234,7 +241,11 @@ except Exception as e:
 st.markdown(
     """
 <div class="banner">
-    <div class="banner-icon">🔧</div>
+    <div class="banner-icon">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+    </div>
     <p class="banner-title">Sistema de Ferretería</p>
 </div>
 """,

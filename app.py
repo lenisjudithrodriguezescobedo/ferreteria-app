@@ -20,7 +20,6 @@ st.set_page_config(
 st.markdown(
     """
 <style>
-    /* Forzar modo claro y fondo limpio */
     :root {
         color-scheme: light !important;
     }
@@ -28,7 +27,6 @@ st.markdown(
         background-color: #eef2f6 !important;
         color: #0f172a !important;
     }
-    /* Ocultar completamente barra de GitHub, Fork, menú y footer */
     header[data-testid="stHeader"],
     [data-testid="stToolbar"],
     [data-testid="stDecoration"],
@@ -37,12 +35,10 @@ st.markdown(
         display: none !important;
         visibility: hidden !important;
     }
-    /* Reducir espacio superior para que el banner quede bien ubicado */
     .block-container {
         padding-top: 1.5rem !important;
         padding-bottom: 2rem !important;
     }
-    /* Banner superior exacto (azul marino + borde inferior celeste) */
     .banner {
         background-color: #0f294a;
         color: #ffffff;
@@ -73,14 +69,13 @@ st.markdown(
         letter-spacing: -0.3px;
         color: #ffffff !important;
     }
-    /* Tarjeta de producto */
     .prod-card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
+        border: 1px solid #cbd5e1;
         border-radius: 14px;
         padding: 16px;
         margin-bottom: 14px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
     }
     .prod-header {
         display: flex;
@@ -103,7 +98,6 @@ st.markdown(
         border-radius: 6px;
         font-size: 12px;
         font-weight: 600;
-        letter-spacing: 0.4px;
     }
     .chips-row {
         display: flex;
@@ -163,14 +157,6 @@ st.markdown(
         border: 1px dashed #cbd5e1;
         margin-bottom: 12px;
     }
-    /* Ajustar inputs y pestañas en móvil */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        font-weight: 600;
-        color: #334155;
-    }
     div.stButton > button {
         border-radius: 10px;
         font-weight: 600;
@@ -182,7 +168,7 @@ st.markdown(
 
 
 # ==========================================
-# 2. CONEXIÓN A GOOGLE SHEETS Y FUNCIONES
+# 2. CONEXIÓN A GOOGLE SHEETS Y UTILIDADES
 # ==========================================
 @st.cache_resource
 def conectar_sheets():
@@ -191,26 +177,28 @@ def conectar_sheets():
   return gc.open("DB_Ferretería")
 
 
+def parse_num(valor):
+  try:
+    txt = str(valor).replace("S/", "").replace(",", ".").strip()
+    return round(float(txt), 2)
+  except (ValueError, TypeError):
+    return 0.0
+
+
 def subir_foto_imgbb(archivo_imagen):
   """Comprime la foto del celular con Pillow y la sube a ImgBB devolviendo su URL."""
   try:
     api_key = st.secrets["imgbb_api_key"]
-
-    # 1. Abrir imagen y corregir rotación de cámara móvil (EXIF)
     archivo_imagen.seek(0)
     img = Image.open(archivo_imagen)
     img = ImageOps.exif_transpose(img)
     img = img.convert("RGB")
-
-    # 2. Redimensionar a máximo 800x800 px manteniendo proporción
     img.thumbnail((800, 800))
 
-    # 3. Comprimir en memoria a JPEG ligero (calidad 80%)
     buffer = BytesIO()
     img.save(buffer, format="JPEG", quality=80, optimize=True)
     imagen_base64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
 
-    # 4. Enviar a ImgBB con timeout amplio
     respuesta = requests.post(
         "https://api.imgbb.com/1/upload",
         data={"key": api_key, "image": imagen_base64},
@@ -220,13 +208,13 @@ def subir_foto_imgbb(archivo_imagen):
     if respuesta.status_code == 200 and datos.get("success"):
       return datos["data"]["url"]
     else:
-      st.error(f"No se pudo subir la foto a ImgBB: {datos}")
+      st.error(f"Error de ImgBB: {datos}")
       return ""
   except KeyError:
     st.error("Falta configurar 'imgbb_api_key' en Streamlit Secrets.")
     return ""
   except Exception as e:
-    st.error(f"Error al procesar o subir la imagen: {e}")
+    st.error(f"Error al subir la imagen: {e}")
     return ""
 
 
@@ -250,6 +238,28 @@ def cargar_productos(ws):
         ]
     )
   return pd.DataFrame(datos)
+
+
+def selector_foto(prefijo):
+  """Permite tomar foto directo en la app o subir desde galería, con vista previa."""
+  metodo = st.radio(
+      "Foto del producto (opcional):",
+      ["Sin foto", "Tomar foto (Cámara)", "Subir de galería"],
+      horizontal=True,
+      key=f"met_foto_{prefijo}",
+  )
+  archivo = None
+  if metodo == "Tomar foto (Cámara)":
+    archivo = st.camera_input("Toma la foto aquí", key=f"cam_{prefijo}")
+  elif metodo == "Subir de galería":
+    archivo = st.file_uploader(
+        "Elige una foto de tu galería",
+        type=["jpg", "jpeg", "png", "webp"],
+        key=f"file_{prefijo}",
+    )
+  if archivo is not None:
+    st.image(archivo, width=180, caption="Vista previa lista para subir")
+  return archivo
 
 
 try:
@@ -321,9 +331,9 @@ with tab1:
         unidad = str(row.get("unidad", "-"))
         ubicacion = str(row.get("ubicacion", "-"))
         foto_url = str(row.get("foto_url", "")).strip()
-        stock_actual = float(row.get("stock_actual", 0) or 0)
-        stock_min = float(row.get("stock_minimo", 0) or 0)
-        precio_venta = float(row.get("precio_venta", 0) or 0)
+        stock_actual = parse_num(row.get("stock_actual", 0))
+        stock_min = parse_num(row.get("stock_minimo", 0))
+        precio_venta = parse_num(row.get("precio_venta", 0))
 
         stock_clase = (
             "stock-badge stock-low"
@@ -402,8 +412,7 @@ with tab2:
   st.subheader("Detalle de Boleta")
   if not st.session_state.boleta:
     st.info(
-        "La boleta está vacía. Agrega productos desde la pestaña **Buscar"
-        " Producto**."
+        "La boleta está vacía. Agrega productos desde **Buscar Producto**."
     )
   else:
     total = 0.0
@@ -436,7 +445,7 @@ with tab2:
           for item in st.session_state.boleta:
             if item["codigo"] in todos_cod:
               idx = todos_cod.index(item["codigo"]) + 1
-              stock_act = float(ws_productos.cell(idx, 8).value or 0)
+              stock_act = parse_num(ws_productos.cell(idx, 8).value)
               nuevo_stock = max(0.0, stock_act - item["cantidad"])
               ws_productos.update_cell(idx, 8, nuevo_stock)
             if ws_ventas is not None:
@@ -445,9 +454,9 @@ with tab2:
                   item["codigo"],
                   item["nombre"],
                   item["cantidad"],
-                  item["precio_unit"],
-                  item["subtotal"],
-              ])
+                  f"{item['precio_unit']:.2f}",
+                  f"{item['subtotal']:.2f}",
+              ], value_input_option="RAW")
           st.session_state.boleta = []
           st.success("¡Venta registrada y stock actualizado!")
           st.rerun()
@@ -459,111 +468,150 @@ with tab2:
 with tab3:
   accion = st.radio(
       "¿Qué deseas hacer?",
-      ["Nuevo Producto", "Editar Costo", "Eliminar Producto"],
+      ["Nuevo Producto", "Editar Producto", "Eliminar Producto"],
       horizontal=True,
   )
 
   # --- 1. NUEVO PRODUCTO ---
   if accion == "Nuevo Producto":
-    with st.form("form_nuevo"):
-      n_cod = st.text_input("Código (ej. FER002)").strip().upper()
-      n_nom = st.text_input("Nombre del producto").strip()
-      n_cat = st.text_input("Categoría (ej. Tornillería)").strip()
-      n_tam = st.text_input("Tamaño (ej. 2 pulgadas)").strip()
-      n_uni = st.text_input("Unidad (ej. Kilo, Unidad, Caja)").strip()
-      n_ubi = st.text_input(
-          "Ubicación (ej. Pasillo A - Estante 2 - Caja 5)"
-      ).strip()
-      n_archivo = st.file_uploader(
-          "Tomar o subir foto (opcional)",
-          type=["jpg", "jpeg", "png", "webp"],
-      )
-      n_stock = st.number_input("Stock inicial", min_value=0.0, value=0.0)
-      n_min = st.number_input("Stock mínimo", min_value=0.0, value=5.0)
-      n_costo = st.number_input("Costo (S/)", min_value=0.0, value=0.0)
-      n_margen = st.number_input(
-          "Margen (ej. 0.30 = 30%)", min_value=0.0, value=0.30
-      )
-      n_precio = round(n_costo * (1 + n_margen), 2)
-      st.info(f"Precio de venta automático: **S/ {n_precio:.2f}**")
+    n_cod = st.text_input("Código (ej. FER002)", key="n_cod").strip().upper()
+    n_nom = st.text_input("Nombre del producto", key="n_nom").strip()
+    n_cat = st.text_input("Categoría (ej. Tornillería)", key="n_cat").strip()
+    n_tam = st.text_input("Tamaño (ej. 2 pulgadas)", key="n_tam").strip()
+    n_uni = st.text_input("Unidad (ej. Kilo, Unidad, Caja)", key="n_uni").strip()
+    n_ubi = st.text_input(
+        "Ubicación (ej. Pasillo A - Estante 2 - Caja 5)", key="n_ubi"
+    ).strip()
 
-      if st.form_submit_button("Guardar Producto", type="primary"):
-        if not n_cod or not n_nom:
-          st.warning("Ingresa al menos el código y el nombre del producto.")
-        else:
-          foto_final = ""
-          if n_archivo is not None:
-            with st.spinner("Comprimiendo y subiendo foto..."):
-              foto_final = subir_foto_imgbb(n_archivo)
+    n_archivo = selector_foto("nuevo")
 
-          ws_productos.append_row([
-              n_cod,
-              n_nom,
-              n_cat,
-              n_tam,
-              n_uni,
-              n_ubi,
-              foto_final,
-              n_stock,
-              n_min,
-              n_costo,
-              n_margen,
-              n_precio,
-          ])
-          st.success(f"Producto {n_cod} guardado correctamente.")
-          st.rerun()
+    col_s1, col_s2 = st.columns(2)
+    with col_s1:
+      n_stock = st.number_input("Stock inicial", min_value=0.0, value=0.0, key="n_stk")
+    with col_s2:
+      n_min = st.number_input("Stock mínimo", min_value=0.0, value=5.0, key="n_min")
 
-  # --- 2. EDITAR COSTO / PRODUCTO ---
-  elif accion == "Editar Costo" and not df.empty:
+    col_p1, col_p2 = st.columns(2)
+    with col_p1:
+      n_costo_txt = st.text_input("Costo (S/)", value="0.00", key="n_costo")
+    with col_p2:
+      n_precio_txt = st.text_input("Precio de venta (S/)", value="0.00", key="n_precio")
+
+    n_costo = parse_num(n_costo_txt)
+    n_precio = parse_num(n_precio_txt)
+    ganancia_soles = round(n_precio - n_costo, 2)
+    n_margen = round((ganancia_soles / n_costo), 4) if n_costo > 0 else 0.0
+    margen_pct = n_margen * 100
+
+    st.info(
+        f"Ganancia: **S/ {ganancia_soles:.2f}** &nbsp;|&nbsp; "
+        f"Margen: **{margen_pct:.1f}%**"
+    )
+
+    if st.button("Guardar Producto", type="primary", use_container_width=True):
+      if not n_cod or not n_nom:
+        st.warning("Ingresa al menos el código y el nombre del producto.")
+      else:
+        foto_final = ""
+        if n_archivo is not None:
+          with st.spinner("Comprimiendo y subiendo foto..."):
+            foto_final = subir_foto_imgbb(n_archivo)
+
+        ws_productos.append_row(
+            [
+                n_cod,
+                n_nom,
+                n_cat,
+                n_tam,
+                n_uni,
+                n_ubi,
+                foto_final,
+                n_stock,
+                n_min,
+                f"{n_costo:.2f}",
+                f"{n_margen:.4f}",
+                f"{n_precio:.2f}",
+            ],
+            value_input_option="RAW",
+        )
+        st.success(f"Producto {n_cod} guardado correctamente.")
+        st.rerun()
+
+  # --- 2. EDITAR PRODUCTO ---
+  elif accion == "Editar Producto" and not df.empty:
     cod_edit = st.selectbox(
         "Selecciona el producto a editar:", df["codigo"].astype(str).tolist()
     )
     fila_e = df[df["codigo"].astype(str) == cod_edit].iloc[0]
 
-    with st.form("form_edit"):
-      e_nom = st.text_input("Nombre", value=str(fila_e.get("nombre", "")))
-      e_ubi = st.text_input("Ubicación", value=str(fila_e.get("ubicacion", "")))
-      e_foto_actual = str(fila_e.get("foto_url", "")).strip()
+    e_nom = st.text_input(
+        "Nombre", value=str(fila_e.get("nombre", "")), key=f"e_nom_{cod_edit}"
+    )
+    e_ubi = st.text_input(
+        "Ubicación",
+        value=str(fila_e.get("ubicacion", "")),
+        key=f"e_ubi_{cod_edit}",
+    )
+    e_foto_actual = str(fila_e.get("foto_url", "")).strip()
 
-      if e_foto_actual.startswith("http"):
-        st.caption("Foto actual:")
-        st.image(e_foto_actual, width=160)
+    if e_foto_actual.startswith("http"):
+      st.caption("Foto actual:")
+      st.image(e_foto_actual, width=160)
 
-      e_archivo = st.file_uploader(
-          "Subir nueva foto (cámara o galería)",
-          type=["jpg", "jpeg", "png", "webp"],
-      )
-      e_stock = st.number_input(
-          "Stock actual", value=float(fila_e.get("stock_actual", 0) or 0)
-      )
-      e_costo = st.number_input(
-          "Nuevo costo (S/)", value=float(fila_e.get("costo", 0) or 0)
-      )
-      e_margen = st.number_input(
-          "Margen (ej. 0.30 = 30%)", value=float(fila_e.get("margen", 0) or 0)
-      )
-      e_precio = round(e_costo * (1 + e_margen), 2)
-      st.info(f"Nuevo precio de venta automático: **S/ {e_precio:.2f}**")
+    e_archivo = selector_foto(f"edit_{cod_edit}")
 
-      if st.form_submit_button("Actualizar Producto", type="primary"):
-        e_foto_final = e_foto_actual
-        if e_archivo is not None:
-          with st.spinner("Comprimiendo y subiendo nueva foto..."):
-            url_nueva = subir_foto_imgbb(e_archivo)
-            if url_nueva:
-              e_foto_final = url_nueva
+    e_stock = st.number_input(
+        "Stock actual",
+        value=parse_num(fila_e.get("stock_actual", 0)),
+        key=f"e_stk_{cod_edit}",
+    )
 
-        todos_cod = ws_productos.col_values(1)
-        idx = todos_cod.index(cod_edit) + 1
-        ws_productos.update_cell(idx, 2, e_nom)
-        ws_productos.update_cell(idx, 6, e_ubi)
-        ws_productos.update_cell(idx, 7, e_foto_final)
-        ws_productos.update_cell(idx, 8, e_stock)
-        ws_productos.update_cell(idx, 10, e_costo)
-        ws_productos.update_cell(idx, 11, e_margen)
-        ws_productos.update_cell(idx, 12, e_precio)
-        st.success("Producto actualizado correctamente.")
-        st.rerun()
+    col_ep1, col_ep2 = st.columns(2)
+    with col_ep1:
+      e_costo_txt = st.text_input(
+          "Costo (S/)",
+          value=f"{parse_num(fila_e.get('costo', 0)):.2f}",
+          key=f"e_costo_{cod_edit}",
+      )
+    with col_ep2:
+      e_precio_txt = st.text_input(
+          "Precio de venta (S/)",
+          value=f"{parse_num(fila_e.get('precio_venta', 0)):.2f}",
+          key=f"e_precio_{cod_edit}",
+      )
+
+    e_costo = parse_num(e_costo_txt)
+    e_precio = parse_num(e_precio_txt)
+    e_ganancia = round(e_precio - e_costo, 2)
+    e_margen = round((e_ganancia / e_costo), 4) if e_costo > 0 else 0.0
+    e_margen_pct = e_margen * 100
+
+    st.info(
+        f"Ganancia: **S/ {e_ganancia:.2f}** &nbsp;|&nbsp; "
+        f"Margen: **{e_margen_pct:.1f}%**"
+    )
+
+    if st.button("Actualizar Producto", type="primary", use_container_width=True):
+      e_foto_final = e_foto_actual
+      if e_archivo is not None:
+        with st.spinner("Comprimiendo y subiendo nueva foto..."):
+          url_nueva = subir_foto_imgbb(e_archivo)
+          if url_nueva:
+            e_foto_final = url_nueva
+
+      todos_cod = ws_productos.col_values(1)
+      idx = todos_cod.index(cod_edit) + 1
+      ws_productos.update_cell(idx, 2, e_nom)
+      ws_productos.update_cell(idx, 6, e_ubi)
+      ws_productos.update_cell(idx, 7, e_foto_final)
+      ws_productos.update_cell(idx, 8, e_stock)
+      ws_productos.update(
+          range_name=f"J{idx}:L{idx}",
+          values=[[f"{e_costo:.2f}", f"{e_margen:.4f}", f"{e_precio:.2f}"]],
+          value_input_option="RAW",
+      )
+      st.success("Producto actualizado correctamente.")
+      st.rerun()
 
   # --- 3. ELIMINAR PRODUCTO ---
   elif accion == "Eliminar Producto" and not df.empty:

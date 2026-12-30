@@ -68,12 +68,13 @@ st.markdown(
         letter-spacing: -0.3px;
         color: #ffffff !important;
     }
+    /* Tarjeta unificada (info + foto + precio en un solo bloque) */
     .prod-card {
         background: #ffffff;
         border: 1px solid #cbd5e1;
         border-radius: 14px;
         padding: 16px;
-        margin-bottom: 14px;
+        margin-bottom: 10px;
         box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
     }
     .prod-header {
@@ -121,6 +122,22 @@ st.markdown(
         font-size: 13px;
         color: #1e293b;
         margin-bottom: 12px;
+    }
+    .prod-img-wrap {
+        width: 100%;
+        text-align: center;
+        margin-bottom: 12px;
+        background: #f8fafc;
+        border-radius: 10px;
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+    .prod-img {
+        width: 100%;
+        max-height: 260px;
+        object-fit: contain;
+        display: block;
+        margin: 0 auto;
     }
     .price-row {
         display: flex;
@@ -196,7 +213,6 @@ def imagen_a_texto_sheets(archivo_imagen):
     img = img.convert("RGB")
     img.thumbnail((320, 320))
 
-    # Reducir calidad progresivamente si supera el límite seguro de celda
     for calidad in [65, 50, 35, 25]:
       buffer = BytesIO()
       img.save(buffer, format="JPEG", quality=calidad, optimize=True)
@@ -205,7 +221,6 @@ def imagen_a_texto_sheets(archivo_imagen):
       if len(data_url) < 48000:
         return data_url
 
-    # Último intento más pequeño si la imagen sigue siendo muy pesada
     img.thumbnail((220, 220))
     buffer = BytesIO()
     img.save(buffer, format="JPEG", quality=30, optimize=True)
@@ -254,7 +269,12 @@ def selector_foto(prefijo):
   """Opciones para cargar la foto: cámara, galería o pegar un enlace directo."""
   metodo = st.radio(
       "Foto del producto (opcional):",
-      ["Sin cambios / Sin foto", "Tomar foto (Cámara)", "Subir de galería", "Pegar enlace web"],
+      [
+          "Sin cambios / Sin foto",
+          "Tomar foto (Cámara)",
+          "Subir de galería",
+          "Pegar enlace web",
+      ],
       horizontal=True,
       key=f"met_foto_{prefijo}",
   )
@@ -276,7 +296,9 @@ def selector_foto(prefijo):
     ).strip()
 
   if archivo is not None:
-    st.image(archivo, width=180, caption="Vista previa lista para guardar en Sheets")
+    st.image(
+        archivo, width=180, caption="Vista previa lista para guardar en Sheets"
+    )
   elif enlace_manual.startswith("http"):
     st.image(enlace_manual, width=180, caption="Vista previa del enlace")
 
@@ -362,39 +384,38 @@ with tab1:
             else "stock-badge"
         )
 
-        st.markdown(
-            f"""
-                <div class="prod-card">
-                    <div class="prod-header">
-                        <p class="prod-title">{nombre}</p>
-                        <span class="prod-code">{codigo}</span>
-                    </div>
-                    <div class="chips-row">
-                        <span class="chip">Categoría: {categoria}</span>
-                        <span class="chip">Tamaño: {tamano}</span>
-                        <span class="chip">Unidad: {unidad}</span>
-                    </div>
-                    <div class="ubi-box">
-                        📍 <strong>Ubicación:</strong> {ubicacion}
-                    </div>
-                """,
-            unsafe_allow_html=True,
-        )
-
-        if not mostrar_imagen(foto_url):
-          st.markdown(
-              '<div class="no-photo">Sin foto de ubicación</div>',
-              unsafe_allow_html=True,
+        # Incluir la foto como HTML <img> dentro del mismo bloque de la tarjeta
+        if foto_url.startswith("data:image") or foto_url.startswith("http"):
+          bloque_foto = (
+              f'<div class="prod-img-wrap">'
+              f'<img src="{foto_url}" class="prod-img" alt="{nombre}">'
+              f'</div>'
           )
+        else:
+          bloque_foto = '<div class="no-photo">Sin foto de ubicación</div>'
 
         st.markdown(
             f"""
-                    <div class="price-row">
-                        <span class="price-val">S/ {precio_venta:.2f}</span>
-                        <span class="{stock_clase}">Stock: {stock_actual:g} {unidad}</span>
-                    </div>
+            <div class="prod-card">
+                <div class="prod-header">
+                    <p class="prod-title">{nombre}</p>
+                    <span class="prod-code">{codigo}</span>
                 </div>
-                """,
+                <div class="chips-row">
+                    <span class="chip">Categoría: {categoria}</span>
+                    <span class="chip">Tamaño: {tamano}</span>
+                    <span class="chip">Unidad: {unidad}</span>
+                </div>
+                <div class="ubi-box">
+                    📍 <strong>Ubicación:</strong> {ubicacion}
+                </div>
+                {bloque_foto}
+                <div class="price-row">
+                    <span class="price-val">S/ {precio_venta:.2f}</span>
+                    <span class="{stock_clase}">Stock: {stock_actual:g} {unidad}</span>
+                </div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
 
@@ -468,14 +489,17 @@ with tab2:
               nuevo_stock = max(0.0, stock_act - item["cantidad"])
               ws_productos.update_cell(idx, 8, nuevo_stock)
             if ws_ventas is not None:
-              ws_ventas.append_row([
-                  fecha_str,
-                  item["codigo"],
-                  item["nombre"],
-                  item["cantidad"],
-                  f"{item['precio_unit']:.2f}",
-                  f"{item['subtotal']:.2f}",
-              ], value_input_option="RAW")
+              ws_ventas.append_row(
+                  [
+                      fecha_str,
+                      item["codigo"],
+                      item["nombre"],
+                      item["cantidad"],
+                      f"{item['precio_unit']:.2f}",
+                      f"{item['subtotal']:.2f}",
+                  ],
+                  value_input_option="RAW",
+              )
           st.session_state.boleta = []
           st.success("¡Venta registrada y stock actualizado!")
           st.rerun()
@@ -506,15 +530,23 @@ with tab3:
 
     col_s1, col_s2 = st.columns(2)
     with col_s1:
-      n_stock = st.number_input("Stock inicial", min_value=0.0, value=0.0, key="n_stk")
+      n_stock = st.number_input(
+          "Stock inicial", min_value=0.0, value=0.0, key="n_stk"
+      )
     with col_s2:
-      n_min = st.number_input("Stock mínimo", min_value=0.0, value=5.0, key="n_min")
+      n_min = st.number_input(
+          "Stock mínimo", min_value=0.0, value=5.0, key="n_min"
+      )
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
-      n_costo_txt = st.text_input("Costo por unidad (S/)", value="0.00", key="n_costo")
+      n_costo_txt = st.text_input(
+          "Costo por unidad (S/)", value="0.00", key="n_costo"
+      )
     with col_p2:
-      n_precio_txt = st.text_input("Precio de venta (S/)", value="0.00", key="n_precio")
+      n_precio_txt = st.text_input(
+          "Precio de venta (S/)", value="0.00", key="n_precio"
+      )
 
     n_costo = parse_num(n_costo_txt)
     n_precio = parse_num(n_precio_txt)
@@ -578,7 +610,9 @@ with tab3:
     )
     e_foto_actual = str(fila_e.get("foto_url", "")).strip()
 
-    if e_foto_actual.startswith("data:image") or e_foto_actual.startswith("http"):
+    if e_foto_actual.startswith("data:image") or e_foto_actual.startswith(
+        "http"
+    ):
       st.caption("Foto actual:")
       mostrar_imagen(e_foto_actual, width=160)
 

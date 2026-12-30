@@ -68,7 +68,6 @@ st.markdown(
         letter-spacing: -0.3px;
         color: #ffffff !important;
     }
-    /* Tarjeta unificada (info + foto + precio en un solo bloque) */
     .prod-card {
         background: #ffffff;
         border: 1px solid #cbd5e1;
@@ -212,11 +211,31 @@ def parse_num(valor):
     return 0.0
 
 
+def es_unidad_decimal(unidad_txt):
+  """Devuelve True solo para unidades que se venden fraccionadas (kilo, metro, litro)."""
+  u = str(unidad_txt).strip().lower()
+  palabras_decimal = ["kilo", "kg", "metro", "mt", "litro", "lt", "gramo", "gr"]
+  return any(p in u for p in palabras_decimal)
+
+
+def limpiar_stock(valor, unidad_txt):
+  """Devuelve entero para unidades (focos, cajas, etc.) y decimal limpio para peso/medida."""
+  num = parse_num(valor)
+  if es_unidad_decimal(unidad_txt):
+    return round(num, 2)
+  return int(round(num))
+
+
+def fmt_stock(valor, unidad_txt):
+  """Formatea el stock sin decimales si es unidad entera."""
+  val = limpiar_stock(valor, unidad_txt)
+  if es_unidad_decimal(unidad_txt):
+    return f"{val:g}"
+  return f"{int(val)}"
+
+
 def imagen_a_texto_sheets(archivo_imagen):
-  """
-  Comprime la imagen para que entre sin problemas dentro de una celda de Google Sheets
-  (máximo 50,000 caracteres).
-  """
+  """Comprime la imagen para que entre dentro de una celda de Google Sheets (<50,000 chars)."""
   try:
     archivo_imagen.seek(0)
     img = Image.open(archivo_imagen)
@@ -365,7 +384,7 @@ with tab1:
   with col_b1:
     busqueda = st.text_input(
         "Buscar por nombre o código:",
-        placeholder="Ej: clavo, FER001...",
+        placeholder="Ej: foco, clavo, FER001...",
         label_visibility="collapsed",
     )
   with col_b2:
@@ -400,12 +419,15 @@ with tab1:
         nombre = str(row.get("nombre", ""))
         categoria = str(row.get("categoria", "-"))
         tamano = str(row.get("tamano", "-"))
-        unidad = str(row.get("unidad", "-"))
+        unidad = str(row.get("unidad", "Unidad"))
         ubicacion = str(row.get("ubicacion", "-"))
-        proveedor = str(row.get("proveedor", "Sin asignar")).strip() or "Sin asignar"
+        proveedor = (
+            str(row.get("proveedor", "Sin asignar")).strip() or "Sin asignar"
+        )
         foto_url = str(row.get("foto_url", "")).strip()
-        stock_actual = parse_num(row.get("stock_actual", 0))
-        stock_min = parse_num(row.get("stock_minimo", 0))
+        permite_dec = es_unidad_decimal(unidad)
+        stock_actual = limpiar_stock(row.get("stock_actual", 0), unidad)
+        stock_min = limpiar_stock(row.get("stock_minimo", 0), unidad)
         precio_venta = parse_num(row.get("precio_venta", 0))
 
         stock_clase = (
@@ -443,7 +465,7 @@ with tab1:
                 {bloque_foto}
                 <div class="price-row">
                     <span class="price-val">S/ {precio_venta:.2f}</span>
-                    <span class="{stock_clase}">Stock: {stock_actual:g} {unidad}{alerta_txt}</span>
+                    <span class="{stock_clase}">Stock: {fmt_stock(stock_actual, unidad)} {unidad}{alerta_txt}</span>
                 </div>
             </div>
             """,
@@ -452,28 +474,41 @@ with tab1:
 
         col_c, col_b = st.columns([1, 2])
         with col_c:
-          cant = st.number_input(
-              "Cant.",
-              min_value=0.5,
-              value=1.0,
-              step=0.5,
-              key=f"cant_{codigo}",
-              label_visibility="collapsed",
-          )
+          if permite_dec:
+            cant = st.number_input(
+                "Cant.",
+                min_value=0.5,
+                value=1.0,
+                step=0.5,
+                key=f"cant_{codigo}",
+                label_visibility="collapsed",
+            )
+          else:
+            cant = st.number_input(
+                "Cant.",
+                min_value=1,
+                value=1,
+                step=1,
+                format="%d",
+                key=f"cant_{codigo}",
+                label_visibility="collapsed",
+            )
         with col_b:
           if st.button(
               "➕ Agregar a boleta",
               key=f"add_{codigo}",
               use_container_width=True,
           ):
+            cant_limpia = round(float(cant), 2) if permite_dec else int(cant)
             st.session_state.boleta.append({
                 "codigo": codigo,
                 "nombre": nombre,
-                "cantidad": cant,
+                "unidad": unidad,
+                "cantidad": cant_limpia,
                 "precio_unit": precio_venta,
-                "subtotal": round(cant * precio_venta, 2),
+                "subtotal": round(cant_limpia * precio_venta, 2),
             })
-            st.toast(f"Agregado: {cant:g} × {nombre}")
+            st.toast(f"Agregado: {cant_limpia} × {nombre}")
   else:
     st.info("No hay productos registrados todavía.")
 
@@ -488,8 +523,14 @@ with tab2:
 
   if not df.empty:
     df_ped = df.copy()
-    df_ped["_stk"] = df_ped["stock_actual"].apply(parse_num)
-    df_ped["_min"] = df_ped["stock_minimo"].apply(parse_num)
+    df_ped["_stk"] = df_ped.apply(
+        lambda r: limpiar_stock(r.get("stock_actual", 0), r.get("unidad", "")),
+        axis=1,
+    )
+    df_ped["_min"] = df_ped.apply(
+        lambda r: limpiar_stock(r.get("stock_minimo", 0), r.get("unidad", "")),
+        axis=1,
+    )
     df_ped["_prov"] = (
         df_ped["proveedor"]
         .astype(str)
@@ -510,19 +551,21 @@ with tab2:
         if items_prov.empty:
           continue
 
-        with st.expander(f"🚚 {prov} ({len(items_prov)} productos)", expanded=True):
+        with st.expander(
+            f"🚚 {prov} ({len(items_prov)} productos)", expanded=True
+        ):
           texto_wa = f"Pedido para *{prov}*:\n"
           for _, r in items_prov.iterrows():
             nom = str(r.get("nombre", ""))
             cod = str(r.get("codigo", ""))
             uni = str(r.get("unidad", ""))
-            stk = r["_stk"]
-            min_p = r["_min"]
+            stk_txt = fmt_stock(r["_stk"], uni)
+            min_txt = fmt_stock(r["_min"], uni)
             st.write(
-                f"• **{nom}** (`{cod}`) — Quedan: **{stk:g} {uni}** (Mín:"
-                f" {min_p:g})"
+                f"• **{nom}** (`{cod}`) — Quedan: **{stk_txt} {uni}** (Mín:"
+                f" {min_txt})"
             )
-            texto_wa += f"- {nom} ({cod}) | Quedan: {stk:g} {uni}\n"
+            texto_wa += f"- {nom} ({cod}) | Quedan: {stk_txt} {uni}\n"
 
           st.code(texto_wa, language="text")
   else:
@@ -538,9 +581,13 @@ with tab3:
     total = 0.0
     for i, item in enumerate(st.session_state.boleta):
       col1, col2, col3 = st.columns([3, 1.5, 0.8])
+      uni_item = item.get("unidad", "Unidad")
       with col1:
         st.write(f"**{item['nombre']}** ({item['codigo']})")
-        st.caption(f"{item['cantidad']:g} × S/ {item['precio_unit']:.2f}")
+        st.caption(
+            f"{fmt_stock(item['cantidad'], uni_item)} × S/"
+            f" {item['precio_unit']:.2f}"
+        )
       with col2:
         st.write(f"**S/ {item['subtotal']:.2f}**")
       with col3:
@@ -563,18 +610,22 @@ with tab3:
           todos_cod = ws_productos.col_values(1)
           fecha_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
           for item in st.session_state.boleta:
+            uni_item = item.get("unidad", "Unidad")
             if item["codigo"] in todos_cod:
               idx = todos_cod.index(item["codigo"]) + 1
-              stock_act = parse_num(ws_productos.cell(idx, 8).value)
-              nuevo_stock = max(0.0, stock_act - item["cantidad"])
-              ws_productos.update_cell(idx, 8, nuevo_stock)
+              stock_act = limpiar_stock(
+                  ws_productos.cell(idx, 8).value, uni_item
+              )
+              nuevo_stock = max(0, stock_act - item["cantidad"])
+              nuevo_stock_limpio = limpiar_stock(nuevo_stock, uni_item)
+              ws_productos.update_cell(idx, 8, nuevo_stock_limpio)
             if ws_ventas is not None:
               ws_ventas.append_row(
                   [
                       fecha_str,
                       item["codigo"],
                       item["nombre"],
-                      item["cantidad"],
+                      limpiar_stock(item["cantidad"], uni_item),
                       f"{item['precio_unit']:.2f}",
                       f"{item['subtotal']:.2f}",
                   ],
@@ -601,23 +652,50 @@ with tab4:
     n_nom = st.text_input("Nombre del producto", key="n_nom").strip()
     n_cat = st.text_input("Categoría (ej. Tornillería)", key="n_cat").strip()
     n_tam = st.text_input("Tamaño (ej. 2 pulgadas)", key="n_tam").strip()
-    n_uni = st.text_input("Unidad (ej. Kilo, Unidad, Caja)", key="n_uni").strip()
+    n_uni = st.text_input(
+        "Unidad (ej. Unidad, Caja, Kilo, Metro)", value="Unidad", key="n_uni"
+    ).strip()
     n_ubi = st.text_input(
         "Ubicación (ej. Pasillo A - Estante 2 - Caja 5)", key="n_ubi"
     ).strip()
     n_prov = st.selectbox("Proveedor:", PROVEEDORES, key="n_prov")
 
     n_archivo, n_url_manual = selector_foto("nuevo")
+    n_es_dec = es_unidad_decimal(n_uni)
 
     col_s1, col_s2 = st.columns(2)
     with col_s1:
-      n_stock = st.number_input(
-          "Stock inicial", min_value=0.0, value=0.0, key="n_stk"
-      )
+      if n_es_dec:
+        n_stock = st.number_input(
+            "Stock inicial", min_value=0.0, value=0.0, step=0.5, key="n_stk_d"
+        )
+      else:
+        n_stock = st.number_input(
+            "Stock inicial",
+            min_value=0,
+            value=0,
+            step=1,
+            format="%d",
+            key="n_stk_i",
+        )
     with col_s2:
-      n_min = st.number_input(
-          "Stock mínimo (avisa en Pedidos)", min_value=0.0, value=5.0, key="n_min"
-      )
+      if n_es_dec:
+        n_min = st.number_input(
+            "Stock mínimo (avisa en Pedidos)",
+            min_value=0.0,
+            value=5.0,
+            step=0.5,
+            key="n_min_d",
+        )
+      else:
+        n_min = st.number_input(
+            "Stock mínimo (avisa en Pedidos)",
+            min_value=0,
+            value=5,
+            step=1,
+            format="%d",
+            key="n_min_i",
+        )
 
     col_p1, col_p2 = st.columns(2)
     with col_p1:
@@ -634,11 +712,11 @@ with tab4:
     ganancia_unit = round(n_precio - n_costo, 2)
     n_margen = round((ganancia_unit / n_costo), 4) if n_costo > 0 else 0.0
     margen_pct = n_margen * 100
-    ganancia_total = round(ganancia_unit * n_stock, 2)
+    ganancia_total = round(ganancia_unit * float(n_stock), 2)
 
     st.info(
         f"**Ganancia por unidad:** S/ {ganancia_unit:.2f} ({margen_pct:.1f}%)  \n"
-        f"**Ganancia total ({n_stock:g} en stock):** S/ {ganancia_total:.2f}"
+        f"**Ganancia total ({fmt_stock(n_stock, n_uni)} en stock):** S/ {ganancia_total:.2f}"
     )
 
     if st.button("Guardar Producto", type="primary", use_container_width=True):
@@ -663,8 +741,8 @@ with tab4:
                 n_uni,
                 n_ubi,
                 foto_final,
-                n_stock,
-                n_min,
+                limpiar_stock(n_stock, n_uni),
+                limpiar_stock(n_min, n_uni),
                 f"{n_costo:.2f}",
                 f"{n_margen:.4f}",
                 f"{n_precio:.2f}",
@@ -681,6 +759,8 @@ with tab4:
         "Selecciona el producto a editar:", df["codigo"].astype(str).tolist()
     )
     fila_e = df[df["codigo"].astype(str) == cod_edit].iloc[0]
+    e_uni = str(fila_e.get("unidad", "Unidad"))
+    e_es_dec = es_unidad_decimal(e_uni)
 
     e_nom = st.text_input(
         "Nombre", value=str(fila_e.get("nombre", "")), key=f"e_nom_{cod_edit}"
@@ -710,18 +790,39 @@ with tab4:
 
     col_es1, col_es2 = st.columns(2)
     with col_es1:
-      e_stock = st.number_input(
-          "Stock actual",
-          value=parse_num(fila_e.get("stock_actual", 0)),
-          key=f"e_stk_{cod_edit}",
-      )
+      if e_es_dec:
+        e_stock = st.number_input(
+            f"Stock actual ({e_uni})",
+            value=float(limpiar_stock(fila_e.get("stock_actual", 0), e_uni)),
+            step=0.5,
+            key=f"e_stk_{cod_edit}",
+        )
+      else:
+        e_stock = st.number_input(
+            f"Stock actual ({e_uni})",
+            value=int(limpiar_stock(fila_e.get("stock_actual", 0), e_uni)),
+            step=1,
+            format="%d",
+            key=f"e_stk_{cod_edit}",
+        )
     with col_es2:
-      e_min = st.number_input(
-          "Stock mínimo (avisa en Pedidos)",
-          min_value=0.0,
-          value=parse_num(fila_e.get("stock_minimo", 5)),
-          key=f"e_min_{cod_edit}",
-      )
+      if e_es_dec:
+        e_min = st.number_input(
+            "Stock mínimo (avisa en Pedidos)",
+            min_value=0.0,
+            value=float(limpiar_stock(fila_e.get("stock_minimo", 5), e_uni)),
+            step=0.5,
+            key=f"e_min_{cod_edit}",
+        )
+      else:
+        e_min = st.number_input(
+            "Stock mínimo (avisa en Pedidos)",
+            min_value=0,
+            value=int(limpiar_stock(fila_e.get("stock_minimo", 5), e_uni)),
+            step=1,
+            format="%d",
+            key=f"e_min_{cod_edit}",
+        )
 
     col_ep1, col_ep2 = st.columns(2)
     with col_ep1:
@@ -742,11 +843,11 @@ with tab4:
     e_ganancia_unit = round(e_precio - e_costo, 2)
     e_margen = round((e_ganancia_unit / e_costo), 4) if e_costo > 0 else 0.0
     e_margen_pct = e_margen * 100
-    e_ganancia_total = round(e_ganancia_unit * e_stock, 2)
+    e_ganancia_total = round(e_ganancia_unit * float(e_stock), 2)
 
     st.info(
         f"**Ganancia por unidad:** S/ {e_ganancia_unit:.2f} ({e_margen_pct:.1f}%)  \n"
-        f"**Ganancia total ({e_stock:g} en stock):** S/ {e_ganancia_total:.2f}"
+        f"**Ganancia total ({fmt_stock(e_stock, e_uni)} en stock):** S/ {e_ganancia_total:.2f}"
     )
 
     if st.button("Actualizar Producto", type="primary", use_container_width=True):
@@ -765,8 +866,8 @@ with tab4:
       ws_productos.update_cell(idx, 2, e_nom)
       ws_productos.update_cell(idx, 6, e_ubi)
       ws_productos.update_cell(idx, 7, e_foto_final)
-      ws_productos.update_cell(idx, 8, e_stock)
-      ws_productos.update_cell(idx, 9, e_min)
+      ws_productos.update_cell(idx, 8, limpiar_stock(e_stock, e_uni))
+      ws_productos.update_cell(idx, 9, limpiar_stock(e_min, e_uni))
       ws_productos.update(
           range_name=f"J{idx}:M{idx}",
           values=[[f"{e_costo:.2f}", f"{e_margen:.4f}", f"{e_precio:.2f}", e_prov]],

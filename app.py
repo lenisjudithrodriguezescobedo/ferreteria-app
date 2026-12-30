@@ -20,40 +20,39 @@ st.markdown(
 <style>
     /* Forzar modo claro y fondo limpio */
     .stApp {
-        background-color: #f1f5f9;
+        background-color: #eef2f6;
         color: #0f172a;
     }
     header[data-testid="stHeader"] {
         background: transparent;
     }
-    /* Banner superior con toque celeste */
+    /* Banner superior exacto (azul marino + borde inferior celeste) */
     .banner {
-        background: linear-gradient(135deg, #0b192c 0%, #1e3a5f 100%);
-        color: #f8fafc;
-        padding: 18px 20px;
-        border-radius: 14px;
-        margin-bottom: 18px;
-        box-shadow: 0 4px 12px rgba(11, 25, 44, 0.18);
+        background-color: #0f294a;
+        color: #ffffff;
+        padding: 18px 22px;
+        border-radius: 16px;
+        margin-bottom: 20px;
+        border-bottom: 5px solid #3b82f6;
+        box-shadow: 0 4px 10px rgba(15, 41, 74, 0.15);
         display: flex;
         align-items: center;
-        gap: 14px;
-        border: 1px solid rgba(56, 189, 248, 0.25);
+        gap: 18px;
     }
     .banner-icon {
-        background: rgba(56, 189, 248, 0.14);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #38bdf8;
-        padding: 10px 12px;
+        background-color: #1e4273;
+        border: 1px solid rgba(96, 165, 250, 0.35);
+        width: 48px;
+        height: 48px;
         border-radius: 12px;
-        font-size: 22px;
-        line-height: 1;
         display: flex;
         align-items: center;
         justify-content: center;
+        flex-shrink: 0;
     }
     .banner-title {
-        font-size: 22px;
-        font-weight: 700;
+        font-size: 24px;
+        font-weight: 800;
         margin: 0;
         letter-spacing: -0.3px;
         color: #ffffff;
@@ -82,8 +81,8 @@ st.markdown(
         margin: 0;
     }
     .prod-code {
-        background: #0f172a;
-        color: #38bdf8;
+        background: #0f294a;
+        color: #60a5fa;
         padding: 3px 10px;
         border-radius: 6px;
         font-size: 12px;
@@ -107,7 +106,7 @@ st.markdown(
     .ubi-box {
         background: #f8fafc;
         border: 1px solid #cbd5e1;
-        border-left: 4px solid #38bdf8;
+        border-left: 4px solid #3b82f6;
         border-radius: 8px;
         padding: 8px 12px;
         font-size: 13px;
@@ -242,7 +241,7 @@ st.markdown(
     """
 <div class="banner">
     <div class="banner-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
         </svg>
     </div>

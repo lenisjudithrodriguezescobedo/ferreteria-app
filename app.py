@@ -609,7 +609,7 @@ with tab3:
                 st.success("Producto guardado con éxito.")
                 st.rerun()
 
-    elif accion == "Editar / Actualizar Costo" and not df.empty:
+   elif accion == "Editar Costo" and not df.empty:
         cod_edit = st.selectbox("Selecciona el producto a editar:", df["codigo"].astype(str).tolist())
         fila_e = df[df["codigo"].astype(str) == cod_edit].iloc[0]
         with st.form("form_edit"):

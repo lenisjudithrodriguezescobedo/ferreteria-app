@@ -517,6 +517,8 @@ with tab3:
         if n_archivo is not None:
           with st.spinner("Comprimiendo y subiendo foto..."):
             foto_final = subir_foto_imgbb(n_archivo)
+          if not foto_final:
+            st.stop()  # Detiene aquí para mostrar el error exacto si falla ImgBB
 
         ws_productos.append_row(
             [
@@ -598,8 +600,9 @@ with tab3:
       if e_archivo is not None:
         with st.spinner("Comprimiendo y subiendo nueva foto..."):
           url_nueva = subir_foto_imgbb(e_archivo)
-          if url_nueva:
-            e_foto_final = url_nueva
+        if not url_nueva:
+          st.stop()  # Detiene aquí para mostrar el error exacto si falla ImgBB
+        e_foto_final = url_nueva
 
       todos_cod = ws_productos.col_values(1)
       idx = todos_cod.index(cod_edit) + 1

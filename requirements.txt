@@ -1,5 +1,5 @@
 streamlit
 gspread
 pandas
-requests
 Pillow
+reportlab
